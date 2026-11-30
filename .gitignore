@@ -1,0 +1,27 @@
+cd orca
+
+cat > .gitignore << 'EOF'
+# secrets
+.env
+
+# data (large / regenerated)
+data/raw/*
+data/processed/*
+!data/raw/.gitkeep
+!data/processed/.gitkeep
+
+# python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+
+# node / next
+node_modules/
+.next/
+
+# os / editor
+.DS_Store
+.vscode/
+.idea/
+EOF
