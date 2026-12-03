@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "FinalResponse",
+  "type": "object",
+  "required": ["answer", "language", "warnings", "evidence", "caveats"],
+  "properties": {
+    "answer": { "type": "string" },
+    "language": { "enum": ["en", "hi", "mr"] },
+    "warnings": {
+      "type": "array",
+      "description": "Official IMD/INCOIS warnings. Always rendered first.",
+      "items": { "type": "object", "required": ["source", "text"],
+        "properties": { "source": {"type":"string"}, "text": {"type":"string"}, "issued_at": {"type":"string"} } }
+    },
+    "risk": { "type": ["object", "null"] },
+    "map_layers": { "type": "array", "items": { "type": "object" } },
+    "evidence": {
+      "type": "array",
+      "items": { "type": "object",
+        "required": ["source", "timestamp", "freshness"],
+        "properties": {
+          "source": {"type":"string"}, "timestamp": {"type":"string"},
+          "freshness": {"enum": ["fresh","stale","fixture"]},
+          "coverage": {"type":"string"}, "confidence": {"type":"number"} } }
+    },
+    "caveats": { "type": "array", "items": {"type":"string"} }
+  }
+}
