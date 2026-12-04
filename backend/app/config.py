@@ -1,8 +1,15 @@
-from pydantic_settings import BaseSettings
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
-    use_mocks: bool = True          # flip to False when A's tools are ready
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    use_mocks: bool = True
     frontend_origin: str = "http://localhost:3000"
-    llm_api_key: str = ""
+
+    groq_api_key: str = ""
+    groq_model: str = "llama-3.3-70b-versatile"
+    groq_fallback_model: str = "llama-3.1-8b-instant"   # verify it still exists on Groq
+    llm_timeout_s: float = 15.0
+    llm_retries: int = 1
 
 settings = Settings()
