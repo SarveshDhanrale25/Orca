@@ -199,7 +199,7 @@
       "unevaluatedProperties": false
     },
 
-    "QualityGateInput": { "type": "object", "additionalProperties": false, "required": ["evidence"], "properties": { "evidence": { "type": "array", "items": { "$ref": "https://orca.local/contracts/evidence.schema.json" } } } },
+    "QualityGateInput": { "type": "object", "additionalProperties": false, "required": ["evidence_list"], "properties": { "evidence_list": { "type": "array", "items": { "$ref": "https://orca.local/contracts/evidence.schema.json" } } } },
     "QualityCheck": { "type": "object", "additionalProperties": false, "required": ["check", "status", "detail", "evidence_ids"],
       "properties": { "check": { "type": "string", "enum": ["freshness", "coverage", "conflict", "uncertainty"] }, "status": { "type": "string", "enum": ["pass", "warn", "fail"] }, "detail": { "type": "string" }, "evidence_ids": { "type": "array", "items": { "type": "string" } } } },
     "QualityGateOutput": {
