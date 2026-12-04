@@ -1,23 +1,69 @@
-# secrets
+# ---------- Secrets (never commit) ----------
 .env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
 
-# data (large / regenerated)
-data/raw/*
-data/processed/*
-!data/raw/.gitkeep
-!data/processed/.gitkeep
-
-# python
+# ---------- Python ----------
 __pycache__/
-*.pyc
+*.py[cod]
+*.egg-info/
 .venv/
+venv/
+env/
 .pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+build/
+dist/
 
-# node / next
+# ---------- Node / Next.js ----------
 node_modules/
 .next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
 
-# os / editor
-.DS_Store
+# ---------- Data (large / downloadable) ----------
+data/raw/
+data/processed/
+# Committed on purpose: data/geofences/ and data/fixtures/
+*.nc
+*.tif
+*.tiff
+*.zarr/
+!data/fixtures/**/*.nc
+!data/fixtures/**/*.tif
+
+# ---------- Docker / databases ----------
+pgdata/
+postgres_data/
+redis_data/
+*.sqlite3
+
+# ---------- Evaluation outputs ----------
+evaluation/results/*
+!evaluation/results/.gitkeep
+
+# ---------- Editors / OS ----------
 .vscode/
+!.vscode/extensions.json
 .idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+
+# ---------- Logs / misc ----------
+*.log
+logs/
+tmp/
+.cache/
