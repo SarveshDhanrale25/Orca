@@ -62,3 +62,8 @@ def parse_intent(text: str, now: datetime | None = None) -> Intent:
         time_utc=when.astimezone(timezone.utc).isoformat() if when else None,
         missing=missing,
     )
+
+def to_ist_display(time_utc: str | None) -> str | None:
+    if not time_utc:
+        return None
+    return datetime.fromisoformat(time_utc).astimezone(IST).strftime("%d %b %Y, %H:%M IST")
