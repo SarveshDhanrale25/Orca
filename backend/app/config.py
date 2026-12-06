@@ -29,5 +29,10 @@ class Settings(BaseSettings):
     cache_fresh_hours: float = 12.0               # cache younger than this = "fresh"
     cache_stale_hours: float = 36.0               # older than this = "stale" (between = "aging")
 
+    # Demo clock (option C): when set, "tomorrow" / "today" in questions are counted from this moment,
+    # so the frozen fixtures still answer on any real day. Empty = use the real clock.
+    # Example: DEMO_NOW_IST=2026-12-06T08:00:00+05:30   (must end in +05:30)
+    demo_now_ist: str = ""
+
 
 settings = Settings()
