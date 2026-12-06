@@ -13,7 +13,7 @@
       "additionalProperties": false,
       "required": ["source_id", "name", "dataset_id", "license"],
       "properties": {
-        "source_id": { "type": "string", "enum": ["copernicus_marine", "incois", "imd", "mosdac", "gebco", "noaa_nasa", "fixture"], "description": "Key into source_registry.py." },
+        "source_id": { "type": "string", "enum": ["copernicus_marine", "open_meteo", "sachet_ndma", "incois", "imd", "mosdac", "gebco", "noaa_nasa", "fixture"], "description": "Key into catalog/source_registry.py. A frozen copy of real data keeps its real source_id and sets is_fixture=true; 'fixture' is only for generic mock data." },
         "name": { "type": "string" },
         "dataset_id": { "type": "string", "description": "Provider's own dataset/product identifier." },
         "url": { "type": ["string", "null"], "format": "uri" },
