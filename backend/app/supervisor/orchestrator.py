@@ -30,7 +30,7 @@ async def handle_query(req: QueryRequest) -> FinalResponse:
         return insufficient(intent, req.language)
 
     # 2. Call A's tools in parallel (deterministic, no LLM involved).
-    kw = dict(lat=intent.lat, lon=intent.lon, time=intent.time_utc)
+    kw = dict(lat=intent.lat, lon=intent.lon, time=intent.time_ist)
     ocean, weather = await asyncio.gather(
         _run("get_ocean_conditions", **kw),
         _run("get_weather_hazards", **kw),

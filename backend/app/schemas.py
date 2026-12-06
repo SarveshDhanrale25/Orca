@@ -1,21 +1,31 @@
 from typing import Literal, Optional
 from pydantic import BaseModel
 
+
 class QueryRequest(BaseModel):
     query: str
     language: Literal["en", "hi", "mr"] = "en"
 
+
 class Warning(BaseModel):
-    source: str
-    text: str
-    issued_at: Optional[str] = None
+    source: str                       # issuer, e.g. "IMD" or "INCOIS"
+    text: str                         # headline
+    severity: Optional[str] = None    # advisory | watch | warning | severe_warning
+    issued_at: Optional[str] = None   # ISO-8601 IST (+05:30)
+
 
 class Evidence(BaseModel):
+    """UI view of A's rich evidence object (see contracts/schemas/evidence.schema.json).
+    Built by response_assembler.to_ui_evidence(); never filled by hand."""
+    evidence_id: Optional[str] = None
     source: str
-    timestamp: str
-    freshness: Literal["fresh", "stale", "fixture"]
+    timestamp: str                    # the time the data describes (valid_at), IST
+    freshness: Literal["fresh", "aging", "stale", "unknown"]
+    is_fixture: bool = False          # True = demo fixture, not live data
     coverage: Optional[str] = None
-    confidence: Optional[float] = None
+    confidence: Optional[Literal["low", "medium", "high"]] = None
+    reason: Optional[str] = None
+
 
 class FinalResponse(BaseModel):
     answer: str
@@ -26,10 +36,11 @@ class FinalResponse(BaseModel):
     evidence: list[Evidence] = []
     caveats: list[str] = []
 
+
 class Intent(BaseModel):
     kind: Literal["conditions", "risk", "pfz", "route", "unknown"]
     location_name: Optional[str] = None
     lat: Optional[float] = None
     lon: Optional[float] = None
-    time_utc: Optional[str] = None      # ISO-8601, UTC
+    time_ist: Optional[str] = None      # ISO-8601 with +05:30, never naive, never Z
     missing: list[str] = []             # what we could not extract

@@ -3,8 +3,7 @@ import logging
 from app.schemas import Intent
 from app.llm.client import llm, LLMError
 from app.agents.base_agent import load_prompt
-from app.supervisor.intent_parser import to_ist_display
-from app.supervisor.response_assembler import passes_number_guard
+from app.supervisor.response_assembler import build_facts, passes_number_guard
 
 log = logging.getLogger("orca.narrator")
 LANG_NAMES = {"en": "English", "hi": "Hindi", "mr": "Marathi"}
@@ -13,12 +12,7 @@ LANG_NAMES = {"en": "English", "hi": "Hindi", "mr": "Marathi"}
 async def narrate(intent: Intent, ocean: dict, weather: dict,
                   template_answer: str, lang: str) -> str:
     """LLM phrasing of tool results. Falls back to the template on any problem."""
-    facts = {
-        "location": intent.location_name,
-        "time_ist": to_ist_display(intent.time_utc),
-        "ocean": ocean.get("values"),
-        "weather": weather.get("values"),
-    }
+    facts = build_facts(intent, ocean, weather)   # display-unit numbers; same set the guard allows
     if not (facts["ocean"] or facts["weather"]) or not llm.enabled:
         return template_answer
 

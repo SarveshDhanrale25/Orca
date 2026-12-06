@@ -13,10 +13,10 @@ PLACES = {
 }
 
 KEYWORDS = [
-    ("route",      r"\b(route|path|navigate|sail from|go from)\b"),
+    ("route",      r"\b(routes?|paths?|navigate|sail from|go from)\b"),
     ("pfz",        r"\b(pfz|fish|fishing zone|catch)\b"),
-    ("risk",       r"\b(risk|safe|safety|dangerous|warning|go out)\b"),
-    ("conditions", r"\b(condition|wave|swell|current|sst|temperature|weather|sea)\b"),
+    ("risk",       r"\b(risks?|safe|safety|dangerous|warnings?|go out)\b"),
+    ("conditions", r"\b(conditions?|waves?|swells?|currents?|sst|temperatures?|weather|sea|marine)\b"),
 ]
 
 def _parse_time(text: str, now_ist: datetime) -> datetime | None:
@@ -59,11 +59,11 @@ def parse_intent(text: str, now: datetime | None = None) -> Intent:
         location_name=loc.title() if loc else None,
         lat=PLACES[loc][0] if loc else None,
         lon=PLACES[loc][1] if loc else None,
-        time_utc=when.astimezone(timezone.utc).isoformat() if when else None,
+        time_ist=when.isoformat(timespec="seconds") if when else None,
         missing=missing,
     )
 
-def to_ist_display(time_utc: str | None) -> str | None:
-    if not time_utc:
+def to_ist_display(time_ist: str | None) -> str | None:
+    if not time_ist:
         return None
-    return datetime.fromisoformat(time_utc).astimezone(IST).strftime("%d %b %Y, %H:%M IST")
+    return datetime.fromisoformat(time_ist).astimezone(IST).strftime("%d %b %Y, %H:%M IST")

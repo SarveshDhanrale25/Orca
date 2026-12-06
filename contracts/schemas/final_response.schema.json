@@ -10,19 +10,28 @@
       "type": "array",
       "description": "Official IMD/INCOIS warnings. Always rendered first.",
       "items": { "type": "object", "required": ["source", "text"],
-        "properties": { "source": {"type":"string"}, "text": {"type":"string"}, "issued_at": {"type":"string"} } }
+        "properties": {
+          "source": { "type": "string" }, "text": { "type": "string" },
+          "severity": { "type": ["string", "null"] },
+          "issued_at": { "type": ["string", "null"] } } }
     },
     "risk": { "type": ["object", "null"] },
     "map_layers": { "type": "array", "items": { "type": "object" } },
     "evidence": {
       "type": "array",
+      "description": "UI view of A's evidence objects (contracts/schemas/evidence.schema.json). Times are IST (+05:30).",
       "items": { "type": "object",
-        "required": ["source", "timestamp", "freshness"],
+        "required": ["source", "timestamp", "freshness", "is_fixture"],
         "properties": {
-          "source": {"type":"string"}, "timestamp": {"type":"string"},
-          "freshness": {"enum": ["fresh","stale","fixture"]},
-          "coverage": {"type":"string"}, "confidence": {"type":"number"} } }
+          "evidence_id": { "type": ["string", "null"] },
+          "source": { "type": "string" },
+          "timestamp": { "type": "string" },
+          "freshness": { "enum": ["fresh", "aging", "stale", "unknown"] },
+          "is_fixture": { "type": "boolean" },
+          "coverage": { "type": ["string", "null"] },
+          "confidence": { "enum": ["low", "medium", "high", null] },
+          "reason": { "type": ["string", "null"] } } }
     },
-    "caveats": { "type": "array", "items": {"type":"string"} }
+    "caveats": { "type": "array", "items": { "type": "string" } }
   }
 }
