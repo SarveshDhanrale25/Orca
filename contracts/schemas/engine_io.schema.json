@@ -45,13 +45,13 @@
         "conditions": {
           "type": "object", "additionalProperties": false,
           "properties": {
-            "wave_height_m": { "$ref": "#/$defs/Measurement" },
-            "wave_period_s": { "$ref": "#/$defs/Measurement" },
-            "wave_direction_deg": { "$ref": "#/$defs/Measurement" },
-            "swell_height_m": { "$ref": "#/$defs/Measurement" },
+            "wave_height_m": { "$ref": "#/$defs/Measurement", "description": "Significant wave height (Hm0)." },
+            "wave_period_s": { "$ref": "#/$defs/Measurement", "description": "Peak wave period (Tp), not the mean period." },
+            "wave_direction_deg": { "$ref": "#/$defs/Measurement", "description": "Direction the waves come FROM, degrees clockwise from north." },
+            "swell_height_m": { "$ref": "#/$defs/Measurement", "description": "Significant height of the primary swell." },
             "current_speed_ms": { "$ref": "#/$defs/Measurement" },
-            "current_direction_deg": { "$ref": "#/$defs/Measurement" },
-            "sea_surface_temperature_c": { "$ref": "#/$defs/Measurement" },
+            "current_direction_deg": { "$ref": "#/$defs/Measurement", "description": "Direction the water flows TOWARD, degrees clockwise from north. Derived from the eastward/northward components." },
+            "sea_surface_temperature_c": { "$ref": "#/$defs/Measurement", "description": "Model potential temperature at about 0.49 m depth. Not a satellite skin temperature." },
             "chlorophyll_mg_m3": { "$ref": "#/$defs/Measurement" }
           }
         }
@@ -86,7 +86,7 @@
           "properties": {
             "wind_speed_ms": { "$ref": "#/$defs/Measurement" },
             "wind_gust_ms": { "$ref": "#/$defs/Measurement" },
-            "wind_direction_deg": { "$ref": "#/$defs/Measurement" },
+            "wind_direction_deg": { "$ref": "#/$defs/Measurement", "description": "Direction the wind blows FROM, degrees clockwise from north." },
             "rain_rate_mm_h": { "$ref": "#/$defs/Measurement" },
             "visibility_km": { "$ref": "#/$defs/Measurement" }
           }
