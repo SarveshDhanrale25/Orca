@@ -1,0 +1,62 @@
+"""Single list of every data source and dataset ORCA uses.
+Why: licences, resolutions and update rules live in ONE place, so evidence objects and
+docs/data_sources.md cannot disagree with the code."""
+from dataclasses import dataclass
+
+# Mumbai -> Goa working region: (min_lon, min_lat, max_lon, max_lat)
+REGION_BBOX = (70.5, 14.5, 74.5, 19.5)
+
+SOURCES = {
+    "copernicus_marine": {
+        "name": "Copernicus Marine Service (CMEMS)",
+        "license": "Free and open. Credit: E.U. Copernicus Marine Service Information (CMEMS).",
+    },
+    "geofence_registry": {
+        "name": "ORCA geofence registry (curated official zones)",
+        "license": "Each zone keeps its own official source (see source_url); boundaries marked unverified are approximate.",
+    },
+    "open_meteo": {
+        "name": "Open-Meteo",
+        "license": "CC BY 4.0, free non-commercial use only. Credit: Weather data by Open-Meteo.com (with link).",
+        "url": "https://open-meteo.com/",
+    },
+}
+
+
+@dataclass(frozen=True)
+class DatasetSpec:
+    key: str                 # waves | physics | chlorophyll
+    dataset_id: str          # Copernicus dataset id (verified with `copernicusmarine describe`)
+    product_id: str
+    file_name: str           # same name in data/fixtures/copernicus and data/processed/copernicus
+    variables: tuple         # variable short names inside the NetCDF
+    step_minutes: int        # time step of the dataset
+    resolution_km: float
+    url: str
+
+
+COPERNICUS_DATASETS = {
+    "waves": DatasetSpec(
+        "waves", "cmems_mod_glo_wav_anfc_0.083deg_PT3H-i", "GLOBAL_ANALYSISFORECAST_WAV_001_027",
+        "waves_mumbai_goa.nc", ("VHM0", "VTPK", "VMDR", "VHM0_SW1"), 180, 9.0,
+        "https://data.marine.copernicus.eu/product/GLOBAL_ANALYSISFORECAST_WAV_001_027/description"),
+    "physics": DatasetSpec(
+        "physics", "cmems_mod_glo_phy_anfc_0.083deg_PT1H-m", "GLOBAL_ANALYSISFORECAST_PHY_001_024",
+        "physics_mumbai_goa.nc", ("thetao", "uo", "vo"), 60, 9.0,
+        "https://data.marine.copernicus.eu/product/GLOBAL_ANALYSISFORECAST_PHY_001_024/description"),
+    "chlorophyll": DatasetSpec(
+        "chlorophyll", "cmems_mod_glo_bgc-pft_anfc_0.25deg_P1D-m", "GLOBAL_ANALYSISFORECAST_BGC_001_028",
+        "chl_mumbai_goa.nc", ("chl",), 1440, 28.0,
+        "https://data.marine.copernicus.eu/product/GLOBAL_ANALYSISFORECAST_BGC_001_028/description"),
+}
+
+# A land/coast point may snap to an ocean cell up to max(SNAP_MAX_KM, factor x the dataset's cell size).
+# Why: with 28 km chlorophyll cells, the nearest valid cell to a coastal point can be ~20 km away.
+SNAP_RESOLUTION_FACTOR = 1.5
+
+# Surface depth level used for physics and chlorophyll (metres).
+SURFACE_DEPTH_M = 0.49402499198913574
+
+# Open-Meteo: hourly variables requested, in this order. Wind in m/s (canonical).
+OPEN_METEO_HOURLY = ("wind_speed_10m", "wind_gusts_10m", "wind_direction_10m", "precipitation", "visibility")
+OPEN_METEO_GRID_STEP_DEG = 0.25

@@ -2,10 +2,12 @@
 name = "orca-backend"
 version = "0.1.0"
 requires-python = ">=3.11"
-dependencies = ["fastapi>=0.110", "uvicorn[standard]", "pydantic>=2", "pydantic-settings", "python-dateutil", "groq>=0.11"]
+dependencies = ["fastapi>=0.110", "uvicorn[standard]", "pydantic>=2", "pydantic-settings", "python-dateutil", "groq>=0.11",
+  "numpy>=2.1", "xarray>=2024.10", "h5netcdf>=1.4", "h5py", "shapely>=2.0"]
 
 [project.optional-dependencies]
 dev = ["pytest", "httpx", "jsonschema", "referencing"]
+data = ["copernicusmarine>=2.5"]      # only needed to run scripts/refresh_data.py
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
