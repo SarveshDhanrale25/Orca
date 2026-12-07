@@ -11,6 +11,10 @@ SOURCES = {
         "name": "Copernicus Marine Service (CMEMS)",
         "license": "Free and open. Credit: E.U. Copernicus Marine Service Information (CMEMS).",
     },
+    "geofence_registry": {
+        "name": "ORCA geofence registry (curated official zones)",
+        "license": "Each zone keeps its own official source (see source_url); boundaries marked unverified are approximate.",
+    },
     "open_meteo": {
         "name": "Open-Meteo",
         "license": "CC BY 4.0, free non-commercial use only. Credit: Weather data by Open-Meteo.com (with link).",
@@ -45,6 +49,10 @@ COPERNICUS_DATASETS = {
         "chl_mumbai_goa.nc", ("chl",), 1440, 28.0,
         "https://data.marine.copernicus.eu/product/GLOBAL_ANALYSISFORECAST_BGC_001_028/description"),
 }
+
+# A land/coast point may snap to an ocean cell up to max(SNAP_MAX_KM, factor x the dataset's cell size).
+# Why: with 28 km chlorophyll cells, the nearest valid cell to a coastal point can be ~20 km away.
+SNAP_RESOLUTION_FACTOR = 1.5
 
 # Surface depth level used for physics and chlorophyll (metres).
 SURFACE_DEPTH_M = 0.49402499198913574

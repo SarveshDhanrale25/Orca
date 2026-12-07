@@ -19,16 +19,6 @@ def compute_pfz(**kw) -> dict:
                     disclaimer="Habitat suitability indication, not a guarantee of fish presence.")
 
 
-def check_geofence(**kw) -> dict:
-    return envelope("check_geofence", "error", kw, [], _NOT_YET, inside_restricted=None, zones=[],
-                    violating_segments=[])
-
-
-def check_route_geofence(**kw) -> dict:
-    return envelope("check_route_geofence", "error", kw, [], _NOT_YET, inside_restricted=None, zones=[],
-                    violating_segments=[])
-
-
 def compute_route(**kw) -> dict:
     return envelope("compute_route", "error", kw, [], _NOT_YET, path=None, distance_km=None, distance_nm=None,
                     cost_breakdown=dict(_ZERO_COST), hazards_avoided=[],

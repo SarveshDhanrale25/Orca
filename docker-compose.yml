@@ -1,0 +1,35 @@
+# Start the API:            docker compose up --build
+# Refresh the data cache:   docker compose --profile tools run --rm refresh
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    env_file:
+      - path: .env
+        required: false          # works even before you create .env
+    environment:
+      USE_MOCKS: ${USE_MOCKS:-false}                   # Docker runs A's real tools by default
+      FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-http://localhost:3000}
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./data:/app/data                               # fixtures, live cache and geofence zones
+    restart: unless-stopped
+
+  refresh:                                             # one-off job: downloads the Mumbai-Goa region
+    profiles: ["tools"]
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+      args:
+        WITH_DATA: "1"
+    env_file:
+      - path: .env
+        required: false
+    working_dir: /app
+    command: ["python", "scripts/refresh_data.py", "--target", "processed"]
+    volumes:
+      - ./data:/app/data
+
+  # frontend: add here once frontend/package.json exists (Sarvesh)

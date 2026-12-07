@@ -35,7 +35,7 @@ Free limit: fewer than 10,000 calls per day. One refresh uses 357 points.
 | `visibility_km` | visibility | source gives metres, converted to km |
 
 ## Rules the code follows
-- A point on land or a coast cell snaps to the nearest ocean cell within 15 km (`SNAP_MAX_KM`). The cell used is reported in
+- A point on land or a coast cell snaps to the nearest ocean cell within max(15 km, 1.5 x the dataset cell size): 15 km for the 9 km datasets, 42 km for chlorophyll (`SNAP_MAX_KM`, `SNAP_RESOLUTION_FACTOR`). The cell used is reported in
   the evidence and in `limitations`. Farther than that: `insufficient_data`.
 - The nearest time step is used if it is within half a step (plus 5 min). The evidence `valid_at` shows the real time used.
 - Confidence is `medium` at best (model forecasts). It drops to `low` when snapped, stale, or the time is a quarter step off.
@@ -50,3 +50,13 @@ Free limit: fewer than 10,000 calls per day. One refresh uses 357 points.
 - IMD's Maharashtra-Goa fishermen bulletin is a PDF (five-day wind, coastal and high-sea warnings, INCOIS high-wave
   warnings, port signals). Plan: curated fixture for the demo.
 - Until a warning source is connected, `get_weather_hazards` returns `status: partial` and says so.
+
+## Geofence zones (data/geofences/zones.geojson)
+Curated by hand, one official source per zone (see `data/geofences/README.md`). The file starts empty on purpose: until a
+zone is added, the geofence tools answer `insufficient_data` and say that an empty result is not an all-clear.
+Checked on 7 Dec 2026:
+- West coast monsoon fishing ban: 1 June to 31 July every year (61 days). The Centre bans fishing beyond 12 nautical miles
+  (traditional non-motorised boats exempt) and the states ban mechanised/motorised boats inside 12 nm for the same period.
+  Maharashtra has extended its own ban in some years, so dates must be entered per year with their order as the source.
+- Malvan Marine Sanctuary (Sindhudurg): notified 13 Apr 1987, 29.122 km2 (core 3.182, buffer 25.94). The coordinates in the
+  1987 gazette schedule do not reproduce those areas, so an official boundary file is needed before it is used.

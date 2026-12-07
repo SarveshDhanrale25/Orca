@@ -75,8 +75,6 @@ def test_weather_outside_area_is_insufficient(data_dir):
 @pytest.mark.parametrize("name,def_name,kw", [
     ("compute_risk", "RiskOutput", dict(lat=18.5, lon=72.0, time=WHEN)),
     ("compute_pfz", "PFZOutput", dict(bbox=[70.5, 14.5, 74.5, 19.5], time=WHEN)),
-    ("check_geofence", "GeofenceOutput", dict(lat=18.5, lon=72.0)),
-    ("check_route_geofence", "GeofenceOutput", dict(path=[{"lat": 18.5, "lon": 72.0}, {"lat": 15.5, "lon": 73.5}])),
     ("compute_route", "RouteOutput", dict(start={"lat": 18.9, "lon": 72.8}, end={"lat": 15.5, "lon": 73.8}, time=WHEN)),
     ("run_quality_gate", "QualityGateOutput", dict(evidence_list=[]))])
 def test_stubs_are_valid_and_say_not_implemented(name, def_name, kw):

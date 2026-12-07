@@ -26,9 +26,9 @@ def build_evidence(*, ev_id: str, source_id: str, dataset_id: str, url: str | No
                    variables: list[str], lat: float, lon: float, valid_at: datetime, fetched_at: datetime,
                    resolution_km: float | None, is_fixture: bool, snapped_km: float | None, snapped: bool,
                    time_offset_min: float, step_min: int, reason: str, checksum: str | None = None,
-                   warnings: list[str] | None = None, now: datetime | None = None) -> dict:
+                   warnings: list[str] | None = None, now: datetime | None = None, static: bool = False) -> dict:
     fresh, age = classify_freshness(fetched_at, is_fixture, now,
-                                    settings.cache_fresh_hours, settings.cache_stale_hours)
+                                    settings.cache_fresh_hours, settings.cache_stale_hours, ignore_age=static)
     confidence = confidence_for(snapped, fresh, time_offset_min, step_min)
     note = f"snapped to the nearest ocean cell {snapped_km:.1f} km away" if snapped else None
     return {

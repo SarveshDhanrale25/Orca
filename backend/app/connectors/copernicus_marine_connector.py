@@ -4,7 +4,7 @@ downloads the Mumbai-Goa region into data/processed/ on a schedule; this reads f
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from app.catalog.source_registry import COPERNICUS_DATASETS, SURFACE_DEPTH_M
+from app.catalog.source_registry import COPERNICUS_DATASETS, SNAP_RESOLUTION_FACTOR, SURFACE_DEPTH_M
 from app.config import settings
 from app.connectors.base_connector import build_evidence, file_fetched_at
 from app.processing.netcdf_reader import field_at, load_nc, sha256_of, times_utc
@@ -60,9 +60,10 @@ class CopernicusMarineConnector:
         t_idx, offset_min = hit
 
         fields = {v: field_at(ds, v, t_idx) for v in spec.variables}
-        pt = sample_point(ds["latitude"].values, ds["longitude"].values, fields, lat, lon, settings.snap_max_km)
+        max_km = max(settings.snap_max_km, SNAP_RESOLUTION_FACTOR * spec.resolution_km)
+        pt = sample_point(ds["latitude"].values, ds["longitude"].values, fields, lat, lon, max_km)
         if pt is None:
-            out.notes.append(f"No valid {key} ocean cell within {settings.snap_max_km:.0f} km "
+            out.notes.append(f"No valid {key} ocean cell within {max_km:.0f} km "
                              f"(inland point or outside the data area).")
             return out
 

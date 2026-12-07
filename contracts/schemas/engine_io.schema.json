@@ -159,8 +159,8 @@
       "unevaluatedProperties": false
     },
 
-    "GeofenceInput": { "$ref": "#/$defs/Location" },
-    "RouteGeofenceInput": { "type": "object", "additionalProperties": false, "required": ["path"], "properties": { "path": { "type": "array", "minItems": 2, "items": { "$ref": "#/$defs/Location" } } } },
+    "GeofenceInput": { "type": "object", "additionalProperties": false, "required": ["lat", "lon"], "properties": { "lat": { "$ref": "#/$defs/Lat" }, "lon": { "$ref": "#/$defs/Lon" }, "time": { "$ref": "#/$defs/TimeIST", "description": "Optional. Needed to judge seasonal zones (for example the 1 Jun - 31 Jul monsoon fishing ban)." } } },
+    "RouteGeofenceInput": { "type": "object", "additionalProperties": false, "required": ["path"], "properties": { "path": { "type": "array", "minItems": 2, "items": { "$ref": "#/$defs/Location" } }, "time": { "$ref": "#/$defs/TimeIST" } } },
     "Zone": {
       "type": "object", "additionalProperties": false, "required": ["zone_id", "name", "zone_type", "authority"],
       "properties": {

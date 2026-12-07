@@ -90,3 +90,12 @@ def test_open_meteo_outside_area_and_time(data_dir):
     assert not OpenMeteoConnector().sample(10.0, 72.0, T).available
     s = OpenMeteoConnector().sample(18.5, 72.0, parse_ist("2026-12-20T06:00:00+05:30"))
     assert not s.available and "covers" in s.notes[0]
+
+
+def test_coarse_dataset_may_snap_farther_than_fine_ones(data_dir):
+    """Chlorophyll (28 km cells) may snap up to 42 km; waves (9 km cells) only 15 km."""
+    chl = CopernicusMarineConnector().sample("chlorophyll", 18.5, 73.0, T)
+    assert chl.available and chl.evidence["coverage"]["status"] == "partial" and chl.evidence["confidence"] == "low"
+    assert "26" in chl.notes[0] or "25" in chl.notes[0]
+    waves = CopernicusMarineConnector().sample("waves", 18.5, 73.0, T)
+    assert not waves.available and "within 15 km" in waves.notes[0]
