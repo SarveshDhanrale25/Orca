@@ -42,14 +42,26 @@ Free limit: fewer than 10,000 calls per day. One refresh uses 357 points.
 - Freshness: cache up to 12 h = fresh, up to 36 h = aging, older = stale. Fixtures are `unknown` on purpose.
 - A missing value is `null`, never a guess.
 
-## Official warnings (not connected yet)
-- IMD publishes a CAP alert feed (`cap-sources.s3.amazonaws.com/in-imd-en/rss.xml`). On 5 Dec its last update was
-  27 Sep 2026 and it listed no items, so it cannot confirm that no alerts exist.
-- NDMA SACHET (`sachet.ndma.gov.in/cap_public_website/rss/rss_india.xml`) was live on 5 Dec (Punjab fog alerts); each
-  item links to a CAP XML file. Whether it carries Maharashtra/Goa sea alerts is still to be checked.
-- IMD's Maharashtra-Goa fishermen bulletin is a PDF (five-day wind, coastal and high-sea warnings, INCOIS high-wave
-  warnings, port signals). Plan: curated fixture for the demo.
-- Until a warning source is connected, `get_weather_hazards` returns `status: partial` and says so.
+## Official warnings (connected 7 Dec)
+Source: NDMA SACHET CAP alert feed (`sachet.ndma.gov.in/cap_public_website/rss/rss_india.xml`), which republishes alerts from
+IMD, INCOIS and state authorities. `scripts/refresh_data.py --only warnings` downloads new alerts every 30 min (only ones it
+has not seen) into `data/processed/warnings/alerts.json`. Terms of use not yet reviewed.
+- An alert is shown if it is `Actual`, not cancelled, active at the requested time, and its area, headline or description
+  names a place from `REGION_KEYWORDS` (Maharashtra, Konkan, Goa, Mumbai, Thane, Palghar, Raigad, Ratnagiri, Sindhudurg,
+  Arabian Sea, west coast). Matching is by text, not by map polygon, so a broad Arabian Sea alert can be shown for a
+  point it does not strictly cover (over-inclusion is the safe side).
+- "No warnings" is only claimed when the downloaded list is under 12 h old (fixtures excepted) AND the feed's newest item is
+  under 7 days old. Otherwise `get_weather_hazards` says warnings could not be confirmed and returns status `partial`.
+- Severity map: Minor=advisory, Moderate=watch, Severe=warning, Extreme=severe_warning.
+- IMD's own CAP feed (`cap-sources.s3.amazonaws.com/in-imd-en/rss.xml`) had no items and was last built 27 Sep 2026, so it
+  is not used. IMD's Maharashtra-Goa fishermen bulletin is a PDF: a curated copy of the official bulletin for the demo
+  window is still needed (see the questions in the chat).
+- Warnings are returned even when the weather values are missing.
+
+## Automation and cache
+In Docker, `refresh-data` (every 6 h) and `refresh-warnings` (every 30 min) run forever and keep `data/processed/` current;
+a failed download keeps the old file. Redis (optional, `REDIS_URL`) caches tool results for 10 min; the cache key contains
+the data files' modification times, so a refresh invalidates it at once, and a Redis outage never breaks a question.
 
 ## Geofence zones (data/geofences/zones.geojson)
 Curated by hand, one official source per zone (see `data/geofences/README.md`). The file starts empty on purpose: until a

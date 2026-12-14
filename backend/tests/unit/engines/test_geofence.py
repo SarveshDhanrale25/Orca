@@ -108,3 +108,11 @@ def test_repo_zone_file_is_valid_geojson():
     if f.exists():
         zs = load_zones(f)
         assert all(z.zone_id and z.authority and z.geometry.is_valid for z in zs)
+
+
+def test_repo_zone_file_flags_the_approximate_sanctuary():
+    from pathlib import Path
+    f = Path(__file__).resolve().parents[4] / "data" / "geofences" / "zones.geojson"
+    zs = {z.zone_id: z for z in load_zones(f)}
+    m = zs["mh_malvan_marine_sanctuary_approx"]
+    assert m.verified is False and m.geometry.is_valid and m.geometry.contains(__import__("shapely.geometry").geometry.Point(73.466, 16.04))

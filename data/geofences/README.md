@@ -21,3 +21,10 @@
     "season": { "start": "06-01", "end": "07-31" }   // optional, repeats every year, both days inclusive
   } }
 ```
+
+## Current zones
+| zone_id | Status | Note |
+|---|---|---|
+| `mh_malvan_marine_sanctuary_approx` | **approximate** (`verified: false`) | A box covering the extent of the core + buffer coordinates in the 1987 gazette schedule, rounded outward. Those coordinates do not reproduce the stated areas (core 3.182 km2, buffer 25.94 km2), so the real boundary is still needed. Replace this zone when an official boundary file is available. |
+
+Not covered yet (no official data in hand): monsoon-ban sea areas (need the official 12 nautical mile line), Mumbai port approaches, Mumbai High platforms, naval areas.

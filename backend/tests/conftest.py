@@ -102,3 +102,22 @@ def data_dir(tmp_path, monkeypatch):
 
 
 WHEN = "2026-12-06T11:30:00+05:30"        # = 06:00 UTC on Dec 6
+
+
+def make_warnings(dirpath: Path, alerts: list, fetched: str = "2026-12-06T10:00:00+05:30", newest: str | None = "AUTO"):
+    """data/<fixtures|processed>/warnings/alerts.json with the same shape the refresh script writes."""
+    if newest == "AUTO":
+        newest = max((a["sent"] for a in alerts), default=None)
+    dirpath.mkdir(parents=True, exist_ok=True)
+    (dirpath / "alerts.json").write_text(json.dumps({
+        "fetched_at_ist": fetched, "feed_url": "https://sachet.ndma.gov.in/cap_public_website/rss/rss_india.xml",
+        "items_seen": len(alerts), "newest_alert_sent": newest, "alerts": alerts}), encoding="utf-8")
+
+
+def alert(identifier="IN-1_1", sender="IMD-Mumbai", event="High Waves", severity="Moderate", area="Raigad, Ratnagiri, Sindhudurg districts of Maharashtra",
+          effective="2026-12-06T08:00:00+05:30", expires="2026-12-08T08:00:00+05:30", sent="2026-12-06T09:00:00+05:30",
+          msg_type="Alert", status="Actual", references=None, headline="High waves along the Konkan coast"):
+    return {"identifier": identifier, "sender": sender, "sent": sent, "status": status, "msg_type": msg_type,
+            "references": references or [], "event": event, "severity": severity, "urgency": "Expected",
+            "certainty": "Likely", "effective": effective, "expires": expires, "headline": headline,
+            "description": "", "instruction": "", "area_desc": area, "source_url": f"https://sachet.ndma.gov.in/cap_public_website/FetchXMLFile?identifier={identifier[-1]}"}

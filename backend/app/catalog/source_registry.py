@@ -11,6 +11,11 @@ SOURCES = {
         "name": "Copernicus Marine Service (CMEMS)",
         "license": "Free and open. Credit: E.U. Copernicus Marine Service Information (CMEMS).",
     },
+    "sachet_ndma": {
+        "name": "NDMA SACHET public alerts (IMD, INCOIS, state authorities)",
+        "license": "Public CAP emergency alerts. Terms of use not yet reviewed.",
+        "url": "https://sachet.ndma.gov.in/",
+    },
     "geofence_registry": {
         "name": "ORCA geofence registry (curated official zones)",
         "license": "Each zone keeps its own official source (see source_url); boundaries marked unverified are approximate.",
@@ -60,3 +65,10 @@ SURFACE_DEPTH_M = 0.49402499198913574
 # Open-Meteo: hourly variables requested, in this order. Wind in m/s (canonical).
 OPEN_METEO_HOURLY = ("wind_speed_10m", "wind_gusts_10m", "wind_direction_10m", "precipitation", "visibility")
 OPEN_METEO_GRID_STEP_DEG = 0.25
+
+# ---- Official warnings (SACHET CAP feed) ----
+SACHET_FEED_URL = "https://sachet.ndma.gov.in/cap_public_website/rss/rss_india.xml"
+# An alert is shown for our region if its area text / headline / description names one of these.
+# Over-inclusion is the safe side (a broad "Arabian Sea" alert is shown rather than hidden).
+REGION_KEYWORDS = ("maharashtra", "konkan", "goa", "mumbai", "thane", "palghar", "raigad", "ratnagiri",
+                   "sindhudurg", "arabian sea", "west coast")
