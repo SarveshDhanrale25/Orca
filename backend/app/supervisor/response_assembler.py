@@ -3,6 +3,7 @@ import re
 
 from app.schemas import Evidence, FinalResponse, Intent
 from app.schemas import Warning as WarningItem
+from app.i18n.translate import format_human_time, missing_labels, tr
 from app.supervisor.intent_parser import to_ist_display
 
 # Wind is the only value converted for display. A returns m/s (canonical).
@@ -12,12 +13,14 @@ MS_TO_KN = 1.943844
 
 
 def insufficient(intent: Intent, lang: str) -> FinalResponse:
-    need = ", ".join(intent.missing) or "a clearer question"
+    if intent.missing:
+        need = missing_labels(lang, intent.missing)
+    else:
+        need = tr(lang, "clearer_question")
     return FinalResponse(
-        answer=f"I can't answer yet: I still need {need}. "
-               f"Try: \"Marine conditions near Mumbai tomorrow 6 AM\".",
+        answer=tr(lang, "insufficient", need=need),
         language=lang,
-        caveats=["No data was queried."],
+        caveats=[tr(lang, "caveat_no_query")],
     )
 
 
@@ -84,32 +87,32 @@ def build_facts(intent: Intent, ocean: dict, weather: dict) -> dict:
     }
 
 
-def _ocean_text(o: dict) -> list[str]:
+def _ocean_text(o: dict, lang: str = "en") -> list[str]:
     parts = []
     if "wave_height_m" in o:
-        s = f"waves {o['wave_height_m']} m"
+        s = tr(lang, "waves", value=o['wave_height_m'])
         if "wave_period_s" in o:
-            s += f", period {o['wave_period_s']} s"
+            s += ", " + tr(lang, "period", value=o['wave_period_s'])
         parts.append(s)
     if "swell_height_m" in o:
-        parts.append(f"swell {o['swell_height_m']} m")
+        parts.append(tr(lang, "swell", value=o['swell_height_m']))
     if "current_speed_ms" in o:
-        parts.append(f"current {o['current_speed_ms']} m/s")
+        parts.append(tr(lang, "current", value=o['current_speed_ms']))
     if "sst_c" in o:
-        parts.append(f"sea surface temperature {o['sst_c']} °C")
+        parts.append(tr(lang, "sst", value=o['sst_c']))
     if "chlorophyll_mg_m3" in o:
-        parts.append(f"chlorophyll {o['chlorophyll_mg_m3']} mg/m3")
+        parts.append(tr(lang, "chlorophyll", value=o['chlorophyll_mg_m3']))
     return parts
 
 
-def _weather_text(w: dict) -> list[str]:
+def _weather_text(w: dict, lang: str = "en") -> list[str]:
     parts = []
     if "wind_speed_kmh" in w:
-        parts.append(f"wind {w['wind_speed_kmh']} km/h ({w['wind_speed_kn']} knots)")
+        parts.append(tr(lang, "wind", kmh=w['wind_speed_kmh'], kn=w['wind_speed_kn']))
     if "visibility_km" in w:
-        parts.append(f"visibility {w['visibility_km']} km")
+        parts.append(tr(lang, "visibility", value=w['visibility_km']))
     if "rain_mm_h" in w:
-        parts.append(f"rain {w['rain_mm_h']} mm/h")
+        parts.append(tr(lang, "rain", value=w['rain_mm_h']))
     return parts
 
 
@@ -160,24 +163,26 @@ def assemble(intent: Intent, ocean: dict, weather: dict, lang: str,
             try:
                 warnings.append(_to_warning(w))
             except KeyError:
-                caveats.append("A warning could not be displayed; check IMD/INCOIS directly.")
+                caveats.append(tr(lang, "caveat_warning"))
 
     # 2. Evidence and honest caveats for each data source.
-    for label, res in (("Ocean data", ocean), ("Weather data", weather)):
+    for label_key, res in (("label_ocean", ocean), ("label_weather", weather)):
+        label = tr(lang, label_key)
         if res is None:
             # Not planned for this intent (e.g. risk/pfz/route queries).
             continue
         if not isinstance(res, dict) or "error" in res:
             reason = res.get("error", "no response") if isinstance(res, dict) else "no response"
-            caveats.append(f"{label} is unavailable right now ({reason}).")
+            caveats.append(tr(lang, "caveat_unavailable", label=label, reason=reason))
             continue
         status = res.get("status")
         if status == "insufficient_data":
-            caveats.append(f"{label}: not enough data for this place and time. {res.get('reason', '')}".strip())
+            caveats.append(tr(lang, "caveat_insufficient", label=label,
+                              reason=res.get("reason", "")).strip())
         elif status == "partial":
-            caveats.append(f"{label} is only partly available.")
+            caveats.append(tr(lang, "caveat_partial", label=label))
         elif status != "ok":
-            caveats.append(f"{label} returned an unexpected result.")
+            caveats.append(tr(lang, "caveat_unexpected", label=label))
             continue
 
         for lim in res.get("limitations", []):
@@ -192,24 +197,27 @@ def assemble(intent: Intent, ocean: dict, weather: dict, lang: str,
             try:
                 evidence.append(to_ui_evidence(e))
             except (KeyError, ValueError):
-                caveats.append(f"Some {label.lower()} evidence could not be displayed.")
+                caveats.append(tr(lang, "caveat_evidence", label_lower=label.lower()))
         if any((e.get("freshness") or {}).get("status") == "stale" for e in ev_list):
-            caveats.append(f"{label} is stale.")
+            caveats.append(tr(lang, "caveat_stale", label=label))
         elif any((e.get("freshness") or {}).get("status") == "aging" for e in ev_list):
-            caveats.append(f"{label} is getting old.")
+            caveats.append(tr(lang, "caveat_aging", label=label))
         if any(e.get("is_fixture") for e in ev_list):
-            caveats.append(f"{label} comes from demo fixtures, not live data.")
+            caveats.append(tr(lang, "caveat_fixtures", label=label))
 
     # 3. Answer text built only from the facts.
     facts = build_facts(intent, ocean, weather)
-    parts = (_ocean_text(facts["ocean"]) if facts["ocean"] else []) + \
-            (_weather_text(facts["weather"]) if facts["weather"] else [])
+    parts = (_ocean_text(facts["ocean"], lang) if facts["ocean"] else []) + \
+            (_weather_text(facts["weather"], lang) if facts["weather"] else [])
     if parts:
-        answer = f"Near {intent.location_name} at {facts['time_ist']}: " + "; ".join(parts) + "."
+        human_time = format_human_time(intent.time_ist) if lang == "en" else ""
+        human = f" ({human_time})" if human_time else ""
+        answer = tr(lang, "near_at", location=intent.location_name,
+                    time=facts["time_ist"], human=human, parts="; ".join(parts))
     else:
-        answer = f"No data is available for {intent.location_name} at that time."
+        answer = tr(lang, "no_data", location=intent.location_name)
 
-    caveats.append("Risk models are proposed and require validation.")
+    caveats.append(tr(lang, "caveat_risk"))
 
     layers = [{"type": "marker", "name": intent.location_name,
                "lat": intent.lat, "lon": intent.lon}]
@@ -218,13 +226,13 @@ def assemble(intent: Intent, ocean: dict, weather: dict, lang: str,
         layers.append({"type": "pfz",
                        "name": "PFZ suitability (suitability, not guarantee of fish presence)",
                        "data": pfz})
-        _add_caveat(caveats, "PFZ is suitability, not guarantee of fish presence.")
+        _add_caveat(caveats, tr(lang, "caveat_pfz"))
     if route is not None:
         # Route output (A* path). The required wording is a caveat.
         layers.append({"type": "route",
                        "name": "Route (not a guaranteed safe route)",
                        "data": route})
-        _add_caveat(caveats, "Routes are not a guaranteed safe route.")
+        _add_caveat(caveats, tr(lang, "caveat_route"))
 
     resp_kwargs = dict(answer=answer, language=lang, warnings=warnings,
                        map_layers=layers, evidence=evidence, caveats=caveats)

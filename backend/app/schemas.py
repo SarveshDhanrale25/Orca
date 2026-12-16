@@ -44,3 +44,10 @@ class Intent(BaseModel):
     lon: Optional[float] = None
     time_ist: Optional[str] = None      # ISO-8601 with +05:30, never naive, never Z
     missing: list[str] = []             # what we could not extract
+    # Route queries have a second point; single-place intents leave these None.
+    origin_name: Optional[str] = None
+    origin_lat: Optional[float] = None
+    origin_lon: Optional[float] = None
+    destination_name: Optional[str] = None
+    destination_lat: Optional[float] = None
+    destination_lon: Optional[float] = None
