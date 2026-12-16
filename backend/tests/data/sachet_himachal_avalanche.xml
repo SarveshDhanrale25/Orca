@@ -1,0 +1,41 @@
+<cap:alert xmlns:cap="urn:oasis:names:tc:emergency:cap:1.2">
+<cap:identifier>IN-1796546657521014_14</cap:identifier>
+<cap:sender>Himachal-Pradesh-SDMA</cap:sender>
+<cap:sent>2026-12-06T15:07:37+05:30</cap:sent>
+<cap:status>Actual</cap:status>
+<cap:msgType>Update</cap:msgType>
+<cap:scope>Public</cap:scope>
+<cap:restriction/>
+<cap:addresses/>
+<cap:note/>
+<cap:references>DGRE-Chandigarh,IN-1796546657521014_102,2026-12-06T14:13:34+05:30</cap:references>
+<cap:incidents/>
+<cap:info>
+<cap:language>en-IN</cap:language>
+<cap:category>Met</cap:category>
+<cap:event>Avalanche</cap:event>
+<cap:urgency>Future</cap:urgency>
+<cap:severity>Minor</cap:severity>
+<cap:certainty>Possible</cap:certainty>
+<cap:audience>1</cap:audience>
+<cap:effective>2026-12-06T17:30:00+05:30</cap:effective>
+<cap:onset>2026-12-06T15:07:37+05:30</cap:onset>
+<cap:expires>2026-12-07T17:30:00+05:30</cap:expires>
+<cap:headline>Avalanche with low danger level is likely to occur above 2800 metres over Chamba, Kinnaur, Kullu, Lahul and Spiti in next 24 hours.</cap:headline>
+<cap:description>Partly unsafe conditions.</cap:description>
+<cap:instruction>Valley movement with care. Avoid movement on slopes.</cap:instruction>
+<cap:contact/>
+<cap:parameter>
+<cap:valueName>Polygon URL</cap:valueName>
+<cap:value>https://sachet.ndma.gov.in/cap_public_website/FetchPolygonXMLFile?identifier=1796546657521014</cap:value>
+</cap:parameter>
+<cap:area>
+<cap:areaDesc>4 districts of Himachal Pradesh</cap:areaDesc>
+<cap:geocode>
+<cap:valueName>LGD District Code</cap:valueName>
+<cap:value>21</cap:value>
+</cap:geocode>
+<cap:altitude>2800</cap:altitude>
+</cap:area>
+</cap:info>
+</cap:alert>

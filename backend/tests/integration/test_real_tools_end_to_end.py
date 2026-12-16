@@ -20,4 +20,17 @@ def test_chat_question_through_real_tools(data_dir, monkeypatch):
     assert {e["source"] for e in data["evidence"]} == {"Copernicus Marine Service (CMEMS)", "Open-Meteo"}
     assert all(e["is_fixture"] for e in data["evidence"])
     assert any("demo fixtures" in c for c in data["caveats"])
-    assert any("not checked yet" in c for c in data["caveats"])       # honest about missing IMD warnings
+    assert any("could not be confirmed" in c for c in data["caveats"])   # no warning list downloaded: say so
+
+
+def test_official_warning_reaches_the_user_through_the_chat(data_dir, monkeypatch):
+    from conftest import alert, make_warnings
+    monkeypatch.setattr(settings, "use_mocks", False)
+    monkeypatch.setattr(settings, "demo_now_ist", "2026-12-05T08:00:00+05:30")
+    make_warnings(data_dir / "fixtures" / "warnings",
+                  [alert(effective="2026-12-05T00:00:00+05:30", expires="2026-12-07T00:00:00+05:30")],
+                  fetched="2026-12-05T07:00:00+05:30")
+    resp = asyncio.run(handle_query(QueryRequest(query="Marine conditions near Mumbai tomorrow 6 AM")))
+    assert resp.warnings and resp.warnings[0].source == "IMD" and resp.warnings[0].severity == "watch"
+    assert "High waves" in resp.warnings[0].text
+    assert not any("could not be confirmed" in c for c in resp.caveats)      # list is fresh and the feed is alive

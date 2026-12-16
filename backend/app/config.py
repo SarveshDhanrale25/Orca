@@ -29,6 +29,15 @@ class Settings(BaseSettings):
     cache_fresh_hours: float = 12.0               # cache younger than this = "fresh"
     cache_stale_hours: float = 36.0               # older than this = "stale" (between = "aging")
 
+    # Official warnings: how old the downloaded alert list may be, and how recent the feed's newest item must be.
+    warnings_fresh_hours: float = 3.0
+    warnings_stale_hours: float = 12.0
+    warnings_feed_alive_days: float = 7.0         # if the feed shows nothing newer than this, absence of alerts proves nothing
+
+    # Optional speed-up: Redis cache for tool results (empty = off). Example: redis://redis:6379/0
+    redis_url: str = ""
+    cache_ttl_seconds: int = 600
+
     # Demo clock (option C): when set, "tomorrow" / "today" in questions are counted from this moment,
     # so the frozen fixtures still answer on any real day. Empty = use the real clock.
     # Example: DEMO_NOW_IST=2026-12-06T08:00:00+05:30   (must end in +05:30)
