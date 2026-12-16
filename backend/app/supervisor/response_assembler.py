@@ -209,7 +209,7 @@ def assemble(intent: Intent, ocean: dict, weather: dict, lang: str,
     else:
         answer = f"No data is available for {intent.location_name} at that time."
 
-    caveats.append("Risk models are proposed, requires validation.")
+    caveats.append("Risk models are proposed and require validation.")
 
     layers = [{"type": "marker", "name": intent.location_name,
                "lat": intent.lat, "lon": intent.lon}]
