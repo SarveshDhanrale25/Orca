@@ -28,11 +28,15 @@ def _tool_args(intent, name: str) -> dict:
     if name == "check_geofence":
         return {"lat": intent.lat, "lon": intent.lon}
     if name == "compute_route":
-        return {
-            "start": {"lat": intent.lat, "lon": intent.lon},
-            "end": {"lat": intent.lat, "lon": intent.lon},
-            "time": intent.time_ist,
+        start = {
+            "lat": intent.origin_lat if intent.origin_lat is not None else intent.lat,
+            "lon": intent.origin_lon if intent.origin_lon is not None else intent.lon,
         }
+        end = {
+            "lat": intent.destination_lat if intent.destination_lat is not None else intent.lat,
+            "lon": intent.destination_lon if intent.destination_lon is not None else intent.lon,
+        }
+        return {"start": start, "end": end, "time": intent.time_ist}
     if name == "compute_pfz":
         # bbox is [min_lon, min_lat, max_lon, max_lat]; the intent gives one
         # point, so the bbox degenerates to that point. A's tool is the

@@ -35,7 +35,7 @@ scenarios:
       number_guard: passes on Hindi output
 
   - id: cond-mr-mumbai-tomorrow-6am
-    query: "मुंबई जवळ असली वेळीचे समुद्री परिस्थिती काय आहेत?"
+    query: "मुंबई जवळ उद्या सकाळी 6 वाजता समुद्री परिस्थिती काय आहेत?"
     language: mr
     expected:
       intent: conditions

@@ -1,114 +1,89 @@
 "use client";
 import { useState } from "react";
-import { askStream, FinalResponse } from "@/lib/api";
-
-type Msg = { role: "user" | "orca" | "error"; text: string; data?: FinalResponse };
-
-function isDemoData(data: FinalResponse | undefined): boolean {
-  return !!data && data.evidence.some((e) => e.is_fixture);
-}
-
-function answerConfidence(data: FinalResponse | undefined): string {
-  if (!data || data.evidence.length === 0) return "unknown";
-  if (data.evidence.some((e) => e.confidence === "high")) return "high";
-  if (data.evidence.some((e) => e.confidence === "medium")) return "medium";
-  if (data.evidence.some((e) => e.confidence === "low")) return "low";
-  return "unknown";
-}
-
-function hasOpenMeteo(data: FinalResponse | undefined): boolean {
-  return !!data && data.evidence.some((e) => e.source === "Open-Meteo");
-}
-
-function isStale(data: FinalResponse | undefined): boolean {
-  return !!data && data.evidence.some((e) => e.freshness === "stale");
-}
-
-function isInsufficient(data: FinalResponse | undefined): boolean {
-  if (!data) return false;
-  const joined = data.answer + " " + data.caveats.join(" ");
-  return joined.includes("can't answer") || joined.includes("not enough data");
-}
+import { askStream, FinalResponse, Language } from "@/lib/api";
+import { detectLanguage, t } from "@/lib/i18n";
+import LanguageSwitcher from "@/components/common/LanguageSwitcher";
+import Loader from "@/components/common/Loader";
+import MessageBubble, { ChatMessage } from "./MessageBubble";
+import VoiceButton from "./VoiceButton";
 
 export default function ChatWindow({ onResult }: { onResult?: (r: FinalResponse) => void }) {
-  const [msgs, setMsgs] = useState<Msg[]>([]);
+  const [msgs, setMsgs] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
+  const [progress, setProgress] = useState("");
+  const [language, setLanguage] = useState<Language>("en");
 
   async function send() {
     if (!input.trim() || loading) return;
-    const q = input; setInput(""); setLoading(true);
+    const q = input;
+    setInput("");
+    setLoading(true);
+    setProgress(t(language, "sending"));
     setMsgs((m) => [...m, { role: "user", text: q }]);
+
+    // If the user typed/spoke Devanagari while the UI was in English, follow it.
+    const detected = detectLanguage(q);
+    const effectiveLang: Language = language === "en" && detected !== "en" ? detected : language;
+    if (effectiveLang !== language) setLanguage(effectiveLang);
+
     try {
       // Consume the SSE stream; only the "answer" event carries the response.
-      for await (const ev of askStream(q)) {
-        if (ev.type === "answer") {
+      for await (const ev of askStream(q, effectiveLang)) {
+        if (ev.type === "agent_start") {
+          setProgress(t(effectiveLang, "thinking"));
+        } else if (ev.type === "tool_start" || ev.type === "tool_done") {
+          setProgress(t(effectiveLang, "sending"));
+        } else if (ev.type === "answer") {
           setMsgs((m) => [...m, { role: "orca", text: ev.response.answer, data: ev.response }]);
           onResult?.(ev.response);
           break;
         }
       }
     } catch {
-      setMsgs((m) => [...m, { role: "error", text: "Could not reach ORCA. Please try again." }]);
-    } finally { setLoading(false); }
+      setMsgs((m) => [...m, { role: "error", text: t(effectiveLang, "errorUnreachable") }]);
+    } finally {
+      setLoading(false);
+      setProgress("");
+    }
   }
 
   return (
     <div className="flex h-full flex-col gap-3 p-4">
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b pb-2">
+        <div>
+          <h1 className="text-lg font-semibold">{t(language, "appTitle")}</h1>
+          <p className="text-xs text-gray-500">{t(language, "tagline")}</p>
+        </div>
+        <LanguageSwitcher language={language} onChange={setLanguage} />
+      </header>
       <div className="flex-1 space-y-3 overflow-y-auto">
+        {msgs.length === 0 && (
+          <p className="text-sm text-gray-500">{t(language, "notice")}</p>
+        )}
         {msgs.map((m, i) => (
           <div key={i} className="flex flex-col">
-            {m.role === "user" ? (
-              <div className="inline-block max-w-[80%] self-end rounded p-3 bg-blue-600 text-white">{m.text}</div>
-            ) : (
-              <>
-                {/* Official warnings always first, above any model-based output. */}
-                {m.data?.warnings.map((w, j) => (
-                  <div key={`w${j}`} className="mb-1 rounded bg-red-100 p-2 text-sm text-red-900">
-                    Warning: {w.source}: {w.text}
-                  </div>
-                ))}
-                <div className={`inline-block max-w-[80%] rounded p-3 ${m.role === "error" ? "bg-red-50 text-red-700" : "bg-gray-100"}`}>
-                  {m.text}
-                </div>
-              </>
-            )}
-            {m.data && (
-              <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
-                {isDemoData(m.data) && (
-                  <span className="rounded bg-amber-100 px-2 py-0.5 text-amber-800">DEMO DATA</span>
-                )}
-                <span>Confidence: {answerConfidence(m.data)}</span>
-                {hasOpenMeteo(m.data) && (
-                  <a className="text-blue-600 underline" href="https://open-meteo.com/" target="_blank" rel="noreferrer">
-                    Data from Open-Meteo
-                  </a>
-                )}
-                {isStale(m.data) && (
-                  <span className="rounded bg-red-100 px-2 py-0.5 text-red-800">Data is stale</span>
-                )}
-                {isInsufficient(m.data) && (
-                  <span className="rounded bg-amber-100 px-2 py-0.5 text-amber-800">Insufficient data</span>
-                )}
-              </div>
-            )}
-            {m.data && (
-              <ul className="mt-1 text-xs text-gray-500">
-                {m.data.evidence.map((e, k) => (
-                  <li key={k}>{e.source} | {e.timestamp} | {e.freshness}</li>
-                ))}
-                {m.data.caveats.map((c, k) => <li key={`c${k}`}>Caveat: {c}</li>)}
-              </ul>
-            )}
+            <MessageBubble message={m} language={language} />
           </div>
         ))}
-        {loading && <div className="text-sm text-gray-400">ORCA is checking the data...</div>}
+        {loading && <Loader label={progress || t(language, "sending")} />}
       </div>
-      <div className="flex gap-2">
-        <input className="flex-1 rounded border p-2" value={input}
-          onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => e.key === "Enter" && send()}
-          placeholder="Marine conditions near Mumbai tomorrow 6 AM?" />
-        <button className="rounded bg-blue-600 px-4 text-white" onClick={send}>Ask</button>
+      <div className="flex flex-wrap gap-2">
+        <VoiceButton language={language} onTranscript={(text) => setInput(text)} />
+        <input
+          className="min-w-0 flex-1 rounded border p-2"
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && send()}
+          placeholder={t(language, "askPlaceholder")}
+        />
+        <button
+          className="rounded bg-blue-600 px-4 text-white disabled:opacity-50"
+          disabled={loading}
+          onClick={send}
+        >
+          {t(language, "askButton")}
+        </button>
       </div>
     </div>
   );
