@@ -20,6 +20,16 @@ function hasOpenMeteo(data: FinalResponse | undefined): boolean {
   return !!data && data.evidence.some((e) => e.source === "Open-Meteo");
 }
 
+function isStale(data: FinalResponse | undefined): boolean {
+  return !!data && data.evidence.some((e) => e.freshness === "stale");
+}
+
+function isInsufficient(data: FinalResponse | undefined): boolean {
+  if (!data) return false;
+  const joined = data.answer + " " + data.caveats.join(" ");
+  return joined.includes("can't answer") || joined.includes("not enough data");
+}
+
 export default function ChatWindow({ onResult }: { onResult?: (r: FinalResponse) => void }) {
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
@@ -73,6 +83,12 @@ export default function ChatWindow({ onResult }: { onResult?: (r: FinalResponse)
                   <a className="text-blue-600 underline" href="https://open-meteo.com/" target="_blank" rel="noreferrer">
                     Data from Open-Meteo
                   </a>
+                )}
+                {isStale(m.data) && (
+                  <span className="rounded bg-red-100 px-2 py-0.5 text-red-800">Data is stale</span>
+                )}
+                {isInsufficient(m.data) && (
+                  <span className="rounded bg-amber-100 px-2 py-0.5 text-amber-800">Insufficient data</span>
                 )}
               </div>
             )}
