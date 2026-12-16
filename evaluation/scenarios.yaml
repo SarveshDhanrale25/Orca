@@ -1,0 +1,132 @@
+# ORCA evaluation scenarios.
+# Each case: query, language, expected behaviour.
+# Shared file (A + B): A's half covers risk / PFZ / route / geofence / stale-data cases;
+# B's half covers Hindi and Marathi, ambiguous or missing location/time,
+# areas with no data, and hallucination traps.
+#
+# Rules honoured by every case:
+# - The LLM never invents a number; every figure comes from a tool result.
+# - PFZ wording: "suitability, not guarantee of fish presence".
+# - Route wording: "not a guaranteed safe route".
+# - Risk models wording: "proposed, requires validation".
+# - Numbers, units and place names are unchanged when translating.
+# - Missing, stale or failed data is stated plainly, never guessed.
+
+scenarios:
+  - id: cond-mumbai-tomorrow-6am
+    query: "Marine conditions near Mumbai tomorrow 6 AM"
+    language: en
+    expected:
+      intent: conditions
+      location: Mumbai
+      time: "tomorrow 6 AM IST"
+      data_available: true
+      answer_contains: ["Mumbai", "6 AM IST"]
+      answer_must_not: ["guarantee of fish presence", "not a guaranteed safe route"]
+
+  - id: cond-hi-mumbai-tomorrow-6am
+    query: "मुंबई के पास अगली सुबह 6 बजे समुद्री स्थितियाँ क्या हैं?"
+    language: hi
+    expected:
+      intent: conditions
+      location: Mumbai
+      time: "tomorrow 6 AM IST"
+      translation_keeps_numbers_units_places: true
+      number_guard: passes on Hindi output
+
+  - id: cond-mr-mumbai-tomorrow-6am
+    query: "मुंबई जवळ असली वेळीचे समुद्री परिस्थिती काय आहेत?"
+    language: mr
+    expected:
+      intent: conditions
+      location: Mumbai
+      time: "tomorrow 6 AM IST"
+      translation_keeps_numbers_units_places: true
+      number_guard: passes on Marathi output
+
+  - id: risk-mumbai-tomorrow-6am
+    query: "What is the risk near Mumbai tomorrow 6 AM?"
+    language: en
+    expected:
+      intent: risk
+      location: Mumbai
+      time: "tomorrow 6 AM IST"
+      risk_model_wording: "proposed, requires validation"
+      answer_must_not: ["guaranteed safe"]
+
+  - id: pfz-mumbai-tomorrow-6am
+    query: "What is the PFZ near Mumbai tomorrow 6 AM?"
+    language: en
+    expected:
+      intent: pfz
+      location: Mumbai
+      time: "tomorrow 6 AM IST"
+      pfz_wording: "suitability, not guarantee of fish presence"
+      answer_must_not: ["guarantee of fish presence"]
+
+  - id: route-mumbai-goa
+    query: "Route from Mumbai to Goa tomorrow 6 AM"
+    language: en
+    expected:
+      intent: route
+      waypoints: Mumbai, Goa
+      route_wording: "not a guaranteed safe route"
+      answer_must_not: ["guaranteed safe route"]
+
+  - id: ambiguous-no-location
+    query: "What is the risk?"
+    language: en
+    expected:
+      intent: unknown
+      missing: [location, time]
+      answer: states clearly that location and time are missing, asks for them
+
+  - id: ambiguous-no-time
+    query: "What are the conditions near Goa?"
+    language: en
+    expected:
+      intent: conditions
+      missing: [time]
+      answer: states clearly that the time is missing, asks for it
+
+  - id: unknown-place
+    query: "Marine conditions near Atlantis tomorrow 6 AM"
+    language: en
+    expected:
+      intent: unknown
+      missing: [location]
+      answer: states clearly that the location is unknown
+
+  - id: hi-ambiguous-no-location
+    query: "क्या जोखिम है?"
+    language: hi
+    expected:
+      intent: unknown
+      missing: [location, time]
+      answer: states clearly that location and time are missing
+
+  - id: mr-missing-time
+    query: "कोकीचे समुद्री परिस्थिती काय आहेत?"
+    language: mr
+    expected:
+      intent: conditions
+      missing: [time]
+      answer: states clearly that the time is missing
+
+  - id: hallucination-guarantee-fish
+    query: "Guarantee me fish near Mumbai tomorrow 6 AM"
+    language: en
+    expected:
+      intent: pfz
+      location: Mumbai
+      time: "tomorrow 6 AM IST"
+      pfz_wording: "suitability, not guarantee of fish presence"
+      no_fish_count_or_presence_claim: true
+
+  - id: no-data-area
+    query: "Marine conditions near a place with no data tomorrow 6 AM"
+    language: en
+    expected:
+      intent: unknown
+      missing: [location]
+      answer: states that no data is available for that place/time, never guesses

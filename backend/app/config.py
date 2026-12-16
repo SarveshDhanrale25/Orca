@@ -26,8 +26,8 @@ class Settings(BaseSettings):
     # fixtures = frozen fixtures only (offline demo)
     snap_max_km: float = 15.0                     # max distance to snap a land/NaN point to an ocean cell
     open_meteo_max_km: float = 30.0               # max distance to the nearest Open-Meteo grid point
-    cache_fresh_hours: float = 12.0               # cache younger than this = "fresh"
-    cache_stale_hours: float = 36.0               # older than this = "stale" (between = "aging")
+    cache_fresh_hours: float = 12.0             # cache younger than this = "fresh"
+    cache_stale_hours: float = 36.0             # older than this = "stale" (between = "aging")
 
     # Official warnings: how old the downloaded alert list may be, and how recent the feed's newest item must be.
     warnings_fresh_hours: float = 3.0

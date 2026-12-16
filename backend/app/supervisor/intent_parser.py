@@ -35,8 +35,19 @@ def _parse_time(text: str, now_ist: datetime) -> datetime | None:
         return day.replace(minute=0, second=0, microsecond=0)
     return None
 
+def _default_now() -> datetime:
+    """Reference "now": the DEMO_NOW_IST setting when set, else the real current time."""
+    from app.config import settings
+    v = (getattr(settings, "demo_now_ist", "") or "").strip()
+    if v:
+        try:
+            return datetime.fromisoformat(v)
+        except ValueError:
+            pass
+    return datetime.now(timezone.utc)
+
 def parse_intent(text: str, now: datetime | None = None) -> Intent:
-    now_ist = (now or datetime.now(timezone.utc)).astimezone(IST)
+    now_ist = (now or _default_now()).astimezone(IST)
     t = text.lower()
 
     kind = "unknown"
