@@ -1,0 +1,218 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://orca.local/contracts/engine_io.schema.json",
+  "title": "ORCA engine input/output",
+  "description": "DRAFT v0 (Developer A). Inputs and outputs of the 7 functions A exposes to B (backend/app/tools/). Reference a type as engine_io.schema.json#/$defs/<Name>. Rules: IST (+05:30) times only, canonical units only, lat/lon always named fields, every number is a Measurement tied to evidence, no engine ever returns a guess when data is missing (status = insufficient_data).",
+  "$defs": {
+    "TimeIST": { "type": "string", "format": "date-time", "pattern": "\\+05:30$", "description": "ISO 8601 in Indian Standard Time, always ending in +05:30 (never naive, never Z). Data providers publish UTC; A's connectors convert to IST once, at the boundary. DECISION: IST-only for now, to be revisited." },
+    "Lat": { "type": "number", "minimum": -90, "maximum": 90 },
+    "Lon": { "type": "number", "minimum": -180, "maximum": 180 },
+    "Location": { "type": "object", "additionalProperties": false, "required": ["lat", "lon"], "properties": { "lat": { "$ref": "#/$defs/Lat" }, "lon": { "$ref": "#/$defs/Lon" } } },
+    "BBox": { "type": "array", "minItems": 4, "maxItems": 4, "items": { "type": "number" }, "description": "[min_lon, min_lat, max_lon, max_lat]. GeoJSON geometries elsewhere use [lon, lat] order per the GeoJSON spec." },
+    "Status": { "type": "string", "enum": ["ok", "partial", "insufficient_data", "error"] },
+    "Confidence": { "type": "string", "enum": ["low", "medium", "high"] },
+    "Measurement": {
+      "type": "object", "additionalProperties": false,
+      "required": ["value", "unit", "evidence_ids"],
+      "properties": {
+        "value": { "type": ["number", "null"], "description": "null = not available (never a guess)." },
+        "unit": { "type": "string", "enum": ["m", "s", "deg", "m/s", "degC", "mg/m3", "mm/h", "km", "nm", "score", "fraction"], "description": "Canonical units. B converts for display (e.g. m/s to knots)." },
+        "evidence_ids": { "type": "array", "items": { "type": "string" } }
+      },
+      "if": { "properties": { "value": { "type": "number" } }, "required": ["value"] },
+      "then": { "properties": { "evidence_ids": { "minItems": 1 } } }
+    },
+    "Envelope": {
+      "type": "object",
+      "required": ["function", "status", "computed_at", "inputs_used", "evidence", "reason", "limitations"],
+      "properties": {
+        "function": { "type": "string" },
+        "status": { "$ref": "#/$defs/Status" },
+        "computed_at": { "$ref": "#/$defs/TimeIST" },
+        "inputs_used": { "type": "object", "description": "Echo of the request plus any defaults applied." },
+        "evidence": { "type": "array", "items": { "$ref": "https://orca.local/contracts/evidence.schema.json" } },
+        "reason": { "type": "string", "minLength": 1, "description": "Plain-language explanation of the result." },
+        "limitations": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+
+    "OceanConditionsInput": { "type": "object", "additionalProperties": false, "required": ["lat", "lon", "time"], "properties": { "lat": { "$ref": "#/$defs/Lat" }, "lon": { "$ref": "#/$defs/Lon" }, "time": { "$ref": "#/$defs/TimeIST" } } },
+    "OceanConditionsOutput": {
+      "allOf": [ { "$ref": "#/$defs/Envelope" } ],
+      "type": "object", "required": ["conditions"],
+      "properties": {
+        "function": { "const": "get_ocean_conditions" },
+        "conditions": {
+          "type": "object", "additionalProperties": false,
+          "properties": {
+            "wave_height_m": { "$ref": "#/$defs/Measurement", "description": "Significant wave height (Hm0)." },
+            "wave_period_s": { "$ref": "#/$defs/Measurement", "description": "Peak wave period (Tp), not the mean period." },
+            "wave_direction_deg": { "$ref": "#/$defs/Measurement", "description": "Direction the waves come FROM, degrees clockwise from north." },
+            "swell_height_m": { "$ref": "#/$defs/Measurement", "description": "Significant height of the primary swell." },
+            "current_speed_ms": { "$ref": "#/$defs/Measurement" },
+            "current_direction_deg": { "$ref": "#/$defs/Measurement", "description": "Direction the water flows TOWARD, degrees clockwise from north. Derived from the eastward/northward components." },
+            "sea_surface_temperature_c": { "$ref": "#/$defs/Measurement", "description": "Model potential temperature at about 0.49 m depth. Not a satellite skin temperature." },
+            "chlorophyll_mg_m3": { "$ref": "#/$defs/Measurement" }
+          }
+        }
+      },
+      "unevaluatedProperties": false
+    },
+
+    "WeatherHazardsInput": { "$ref": "#/$defs/OceanConditionsInput" },
+    "OfficialWarning": {
+      "type": "object", "additionalProperties": false,
+      "required": ["warning_id", "issuer", "category", "severity", "headline", "valid_from", "valid_to", "evidence_ids"],
+      "properties": {
+        "warning_id": { "type": "string" },
+        "issuer": { "type": "string", "enum": ["IMD", "INCOIS", "other_official"] },
+        "category": { "type": "string", "description": "e.g. high_wave, cyclone, strong_wind, heavy_rain, fishermen_warning." },
+        "severity": { "type": "string", "enum": ["advisory", "watch", "warning", "severe_warning"] },
+        "headline": { "type": "string" },
+        "area_text": { "type": ["string", "null"] },
+        "valid_from": { "$ref": "#/$defs/TimeIST" },
+        "valid_to": { "$ref": "#/$defs/TimeIST" },
+        "url": { "type": ["string", "null"], "format": "uri" },
+        "evidence_ids": { "type": "array", "minItems": 1, "items": { "type": "string" } }
+      }
+    },
+    "WeatherHazardsOutput": {
+      "allOf": [ { "$ref": "#/$defs/Envelope" } ],
+      "type": "object", "required": ["hazards", "active_warnings"],
+      "properties": {
+        "function": { "const": "get_weather_hazards" },
+        "hazards": {
+          "type": "object", "additionalProperties": false,
+          "properties": {
+            "wind_speed_ms": { "$ref": "#/$defs/Measurement" },
+            "wind_gust_ms": { "$ref": "#/$defs/Measurement" },
+            "wind_direction_deg": { "$ref": "#/$defs/Measurement", "description": "Direction the wind blows FROM, degrees clockwise from north." },
+            "rain_rate_mm_h": { "$ref": "#/$defs/Measurement" },
+            "visibility_km": { "$ref": "#/$defs/Measurement" }
+          }
+        },
+        "active_warnings": { "type": "array", "items": { "$ref": "#/$defs/OfficialWarning" }, "description": "Empty array means none found AND the warning source was checked; if the source could not be checked, status must not be ok." }
+      },
+      "unevaluatedProperties": false
+    },
+
+    "RiskInput": { "$ref": "#/$defs/OceanConditionsInput" },
+    "RiskLevel": { "type": "string", "enum": ["low", "moderate", "high", "severe"] },
+    "RiskFactor": {
+      "type": "object", "additionalProperties": false,
+      "required": ["factor", "measurement", "threshold_text", "points", "reason"],
+      "properties": {
+        "factor": { "type": "string" },
+        "measurement": { "$ref": "#/$defs/Measurement" },
+        "threshold_text": { "type": "string", "description": "Human-readable rule from risk_thresholds.yaml that fired." },
+        "points": { "type": "number", "minimum": 0 },
+        "reason": { "type": "string" }
+      }
+    },
+    "RiskOutput": {
+      "allOf": [ { "$ref": "#/$defs/Envelope" } ],
+      "type": "object", "required": ["risk_level", "risk_score", "factors", "official_warning_override", "model_label"],
+      "properties": {
+        "function": { "const": "compute_risk" },
+        "risk_level": { "oneOf": [ { "$ref": "#/$defs/RiskLevel" }, { "type": "null" } ] },
+        "risk_score": { "type": ["number", "null"], "minimum": 0, "maximum": 100 },
+        "factors": { "type": "array", "items": { "$ref": "#/$defs/RiskFactor" } },
+        "official_warning_override": {
+          "type": "object", "additionalProperties": false, "required": ["applied"],
+          "properties": {
+            "applied": { "type": "boolean" },
+            "warning_id": { "type": ["string", "null"] },
+            "model_level_before_override": { "oneOf": [ { "$ref": "#/$defs/RiskLevel" }, { "type": "null" } ] }
+          }
+        },
+        "model_label": { "const": "Proposed risk model - requires validation" }
+      },
+      "unevaluatedProperties": false
+    },
+
+    "PFZInput": { "type": "object", "additionalProperties": false, "required": ["bbox", "time"], "properties": { "bbox": { "$ref": "#/$defs/BBox" }, "time": { "$ref": "#/$defs/TimeIST" } } },
+    "PFZOutput": {
+      "allOf": [ { "$ref": "#/$defs/Envelope" } ],
+      "type": "object", "required": ["cells", "confidence", "disclaimer"],
+      "properties": {
+        "function": { "const": "compute_pfz" },
+        "cells": {
+          "type": "object", "required": ["type", "features"],
+          "properties": {
+            "type": { "const": "FeatureCollection" },
+            "features": { "type": "array", "items": { "type": "object", "required": ["type", "geometry", "properties"],
+              "properties": {
+                "type": { "const": "Feature" },
+                "geometry": { "type": "object", "description": "GeoJSON Polygon, [lon, lat] order." },
+                "properties": { "type": "object", "additionalProperties": false, "required": ["suitability_score", "suitability_class", "evidence_ids"],
+                  "properties": {
+                    "suitability_score": { "type": "number", "minimum": 0, "maximum": 1 },
+                    "suitability_class": { "type": "string", "enum": ["low", "medium", "high"] },
+                    "evidence_ids": { "type": "array", "items": { "type": "string" } }
+                  } }
+              } } }
+          }
+        },
+        "confidence": { "$ref": "#/$defs/Confidence" },
+        "disclaimer": { "const": "Habitat suitability indication, not a guarantee of fish presence." }
+      },
+      "unevaluatedProperties": false
+    },
+
+    "GeofenceInput": { "type": "object", "additionalProperties": false, "required": ["lat", "lon"], "properties": { "lat": { "$ref": "#/$defs/Lat" }, "lon": { "$ref": "#/$defs/Lon" }, "time": { "$ref": "#/$defs/TimeIST", "description": "Optional. Needed to judge seasonal zones (for example the 1 Jun - 31 Jul monsoon fishing ban)." } } },
+    "RouteGeofenceInput": { "type": "object", "additionalProperties": false, "required": ["path"], "properties": { "path": { "type": "array", "minItems": 2, "items": { "$ref": "#/$defs/Location" } }, "time": { "$ref": "#/$defs/TimeIST" } } },
+    "Zone": {
+      "type": "object", "additionalProperties": false, "required": ["zone_id", "name", "zone_type", "authority"],
+      "properties": {
+        "zone_id": { "type": "string" }, "name": { "type": "string" },
+        "zone_type": { "type": "string", "enum": ["restricted", "eez_boundary", "protected_area", "port_limit", "other_official"] },
+        "authority": { "type": "string" }, "source_url": { "type": ["string", "null"] }
+      }
+    },
+    "GeofenceOutput": {
+      "allOf": [ { "$ref": "#/$defs/Envelope" } ],
+      "type": "object", "required": ["inside_restricted", "zones"],
+      "properties": {
+        "function": { "enum": ["check_geofence", "check_route_geofence"] },
+        "inside_restricted": { "type": ["boolean", "null"] },
+        "zones": { "type": "array", "items": { "$ref": "#/$defs/Zone" } },
+        "violating_segments": { "type": "array", "items": { "type": "object", "additionalProperties": false, "required": ["from_index", "to_index", "zone_id"],
+          "properties": { "from_index": { "type": "integer", "minimum": 0 }, "to_index": { "type": "integer", "minimum": 1 }, "zone_id": { "type": "string" } } } }
+      },
+      "unevaluatedProperties": false
+    },
+
+    "RouteInput": { "type": "object", "additionalProperties": false, "required": ["start", "end", "time"], "properties": { "start": { "$ref": "#/$defs/Location" }, "end": { "$ref": "#/$defs/Location" }, "time": { "$ref": "#/$defs/TimeIST" } } },
+    "RouteOutput": {
+      "allOf": [ { "$ref": "#/$defs/Envelope" } ],
+      "type": "object", "required": ["path", "distance_km", "distance_nm", "cost_breakdown", "hazards_avoided", "disclaimer"],
+      "properties": {
+        "function": { "const": "compute_route" },
+        "path": { "oneOf": [ { "type": "null" }, { "type": "object", "required": ["type", "coordinates"], "properties": { "type": { "const": "LineString" }, "coordinates": { "type": "array", "minItems": 2, "items": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "number" } } } }, "description": "GeoJSON LineString, [lon, lat] order." } ] },
+        "distance_km": { "type": ["number", "null"], "minimum": 0 },
+        "distance_nm": { "type": ["number", "null"], "minimum": 0 },
+        "cost_breakdown": { "type": "object", "additionalProperties": false, "required": ["distance", "wave_penalty", "current_penalty", "hazard_penalty", "total"],
+          "properties": { "distance": { "type": "number" }, "wave_penalty": { "type": "number" }, "current_penalty": { "type": "number" }, "hazard_penalty": { "type": "number" }, "total": { "type": "number" } } },
+        "hazards_avoided": { "type": "array", "items": { "type": "object", "additionalProperties": false, "required": ["type", "description"], "properties": { "type": { "type": "string", "enum": ["land", "geofence", "high_waves", "strong_wind", "official_warning_area", "shallow_water"] }, "description": { "type": "string" } } } },
+        "disclaimer": { "const": "Computed route is not a guaranteed safe route." }
+      },
+      "unevaluatedProperties": false
+    },
+
+    "QualityGateInput": { "type": "object", "additionalProperties": false, "required": ["evidence_list"], "properties": { "evidence_list": { "type": "array", "items": { "$ref": "https://orca.local/contracts/evidence.schema.json" } } } },
+    "QualityCheck": { "type": "object", "additionalProperties": false, "required": ["check", "status", "detail", "evidence_ids"],
+      "properties": { "check": { "type": "string", "enum": ["freshness", "coverage", "conflict", "uncertainty"] }, "status": { "type": "string", "enum": ["pass", "warn", "fail"] }, "detail": { "type": "string" }, "evidence_ids": { "type": "array", "items": { "type": "string" } } } },
+    "QualityGateOutput": {
+      "allOf": [ { "$ref": "#/$defs/Envelope" } ],
+      "type": "object", "required": ["overall", "checks", "conflicts"],
+      "properties": {
+        "function": { "const": "run_quality_gate" },
+        "overall": { "type": "string", "enum": ["pass", "warn", "fail"] },
+        "checks": { "type": "array", "items": { "$ref": "#/$defs/QualityCheck" } },
+        "conflicts": { "type": "array", "items": { "type": "object", "additionalProperties": false, "required": ["variable", "values", "resolution"],
+          "properties": { "variable": { "type": "string" }, "values": { "type": "array", "items": { "type": "object", "additionalProperties": false, "required": ["source_id", "value", "unit"], "properties": { "source_id": { "type": "string" }, "value": { "type": "number" }, "unit": { "type": "string" } } } }, "resolution": { "const": "flagged_not_resolved" } } } }
+      },
+      "unevaluatedProperties": false
+    }
+  }
+}

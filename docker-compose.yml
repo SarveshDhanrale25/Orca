@@ -1,0 +1,72 @@
+# Start everything:          docker compose up --build
+# Only the API:              docker compose up --build backend redis
+# One-off manual refresh:    docker compose --profile tools run --rm refresh
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    env_file:
+      - path: .env
+        required: false          # works even before you create .env
+    environment:
+      USE_MOCKS: ${USE_MOCKS:-false}                   # Docker runs A's real tools by default
+      FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-http://localhost:3000}
+      REDIS_URL: redis://redis:6379/0
+    ports:
+      - "${BACKEND_PORT:-8000}:8000"                   # change BACKEND_PORT in .env if 8000 is taken
+    volumes:
+      - ./data:/app/data                               # fixtures, live cache and geofence zones
+    depends_on:
+      redis:
+        condition: service_started                     # the API still works if Redis is down
+    restart: unless-stopped
+
+  redis:                                               # cache for repeated questions; holds nothing important
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    restart: unless-stopped
+
+  refresh-data:                                        # every 6 h: Copernicus waves/currents/chlorophyll + Open-Meteo grid
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+      args:
+        WITH_DATA: "1"
+    env_file:
+      - path: .env
+        required: false
+    working_dir: /app
+    command: ["sh", "-c", "while true; do python scripts/refresh_data.py --target processed --days 4 --only copernicus; python scripts/refresh_data.py --target processed --days 4 --only openmeteo; sleep ${REFRESH_DATA_SECONDS:-21600}; done"]
+    volumes:
+      - ./data:/app/data
+    restart: unless-stopped
+
+  refresh-warnings:                                    # every 30 min: official warnings (SACHET)
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+      args:
+        WITH_DATA: "1"
+    working_dir: /app
+    command: ["sh", "-c", "while true; do python scripts/refresh_data.py --target processed --only warnings; sleep ${REFRESH_WARNINGS_SECONDS:-1800}; done"]
+    volumes:
+      - ./data:/app/data
+    restart: unless-stopped
+
+  refresh:                                             # manual one-off: docker compose --profile tools run --rm refresh
+    profiles: ["tools"]
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+      args:
+        WITH_DATA: "1"
+    env_file:
+      - path: .env
+        required: false
+    working_dir: /app
+    command: ["python", "scripts/refresh_data.py", "--target", "processed"]
+    volumes:
+      - ./data:/app/data
+
+  # frontend: add here once frontend/package.json exists (Sarvesh)

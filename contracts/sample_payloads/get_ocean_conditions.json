@@ -1,0 +1,31 @@
+{
+  "function": "get_ocean_conditions",
+  "status": "ok",
+  "computed_at": "2026-12-04T15:30:00+05:30",
+  "inputs_used": { "lat": 18.95, "lon": 72.80, "time": "2026-12-05T06:00:00+05:30" },
+  "evidence": [{
+    "evidence_id": "ev_cmems_wave_0001",
+    "source": { "source_id": "fixture", "name": "Copernicus Marine (frozen fixture)", "dataset_id": "EXAMPLE-DATASET-ID", "url": null, "license": "see source_registry" },
+    "data_kind": "forecast",
+    "variables": ["wave_height_m", "sea_surface_temperature_c"],
+    "location": { "lat": 18.95, "lon": 72.80 },
+    "issued_at": "2026-12-04T05:30:00+05:30",
+    "valid_at": "2026-12-05T06:00:00+05:30",
+    "fetched_at": "2026-12-04T15:30:00+05:30",
+    "spatial_resolution_km": 8.0,
+    "freshness": { "status": "fresh", "age_minutes": 600 },
+    "coverage": { "status": "full", "fraction": 1.0, "note": null },
+    "confidence": "medium",
+    "is_fixture": true,
+    "checksum_sha256": null,
+    "warnings": [],
+    "reason": "Example payload for contract testing; values are not real."
+  }],
+  "reason": "Example only.",
+  "limitations": ["Example payload - not real data"],
+  "conditions": {
+    "wave_height_m": { "value": 1.2, "unit": "m", "evidence_ids": ["ev_cmems_wave_0001"] },
+    "sea_surface_temperature_c": { "value": 27.5, "unit": "degC", "evidence_ids": ["ev_cmems_wave_0001"] },
+    "chlorophyll_mg_m3": { "value": null, "unit": "mg/m3", "evidence_ids": [] }
+  }
+}

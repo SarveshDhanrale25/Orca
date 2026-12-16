@@ -1,0 +1,43 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              73.43,
+              16.01
+            ],
+            [
+              73.49,
+              16.01
+            ],
+            [
+              73.49,
+              16.07
+            ],
+            [
+              73.43,
+              16.07
+            ],
+            [
+              73.43,
+              16.01
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "zone_id": "mh_malvan_marine_sanctuary_approx",
+        "name": "Malvan Marine Sanctuary (approximate extent)",
+        "zone_type": "protected_area",
+        "authority": "Government of Maharashtra (notification of 13 April 1987)",
+        "source_url": "https://icsf.net/wp-content/uploads/1987/04/138_malvan_marine_sanctuary__notification_dated_13th_april_1987.pdf",
+        "verified": false
+      }
+    }
+  ]
+}

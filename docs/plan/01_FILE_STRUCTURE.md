@@ -58,12 +58,16 @@ orca/
 │   │   │   ├── translate.py
 │   │   │   └── speech.py                     STT / TTS adapters
 │   │   │
+│   │   ├── tools/                     [A]    Public facade: the 7 functions B calls (added Dec 5)
+│   │   │   ├── __init__.py                   get_ocean_conditions, get_weather_hazards, compute_*, check_*, run_quality_gate
+│   │   │   ├── common.py, ocean.py, weather.py, stubs.py
 │   │   ├── connectors/                [A]    Data acquisition (one file per source)
 │   │   │   ├── base_connector.py             Common interface: fetch → normalise → store
 │   │   │   ├── incois_connector.py           Ocean State Forecast, PFZ advisories
 │   │   │   ├── mosdac_connector.py           ISRO / MOSDAC
 │   │   │   ├── imd_connector.py              Weather & warnings
 │   │   │   ├── copernicus_marine_connector.py
+│   │   │   ├── open_meteo_connector.py       Wind / gusts / rain / visibility (added Dec 5)
 │   │   │   ├── gebco_connector.py            Bathymetry
 │   │   │   └── noaa_nasa_connector.py        Fallback / complementary datasets
 │   │   │

@@ -1,6 +1,8 @@
 import asyncio
 import logging
+from datetime import datetime
 
+from app.config import settings
 from app.llm.tool_registry import call_tool
 from app.schemas import FinalResponse, QueryRequest
 from app.supervisor.intent_parser import parse_intent
@@ -99,9 +101,14 @@ def build_response(intent, lang: str, by_name: dict) -> FinalResponse:
     return resp
 
 
+def _demo_now() -> datetime | None:
+    """The pretend 'now' for the demo (settings.demo_now_ist), or None to use the real clock."""
+    return datetime.fromisoformat(settings.demo_now_ist) if settings.demo_now_ist else None
+
+
 async def handle_query(req: QueryRequest) -> FinalResponse:
     # 1. Understand the question.
-    intent = parse_intent(req.query)
+    intent = parse_intent(req.query, now=_demo_now())
     if intent.missing or intent.kind == "unknown":
         return insufficient(intent, req.language)
 
