@@ -12,4 +12,6 @@ class Settings(BaseSettings):
     llm_timeout_s: float = 15.0
     llm_retries: int = 1
 
+    demo_now_ist: str = ""   # ISO-8601 IST; when set, used as the reference "now" for intent parsing
+
 settings = Settings()

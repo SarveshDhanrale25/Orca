@@ -139,7 +139,15 @@ def _to_warning(w: dict) -> WarningItem:
 
 # ---------------- assemble ----------------
 
-def assemble(intent: Intent, ocean: dict, weather: dict, lang: str) -> FinalResponse:
+def _add_caveat(caveats: list[str], text: str) -> None:
+    """Append a caveat unless it is already there."""
+    if text not in caveats:
+        caveats.append(text)
+
+
+def assemble(intent: Intent, ocean: dict, weather: dict, lang: str,
+              risk: dict | None = None, pfz: dict | None = None,
+              route: dict | None = None) -> FinalResponse:
     """Builds the final response from tool results only. Template text, no LLM."""
     caveats: list[str] = []
     evidence: list[Evidence] = []
@@ -156,6 +164,9 @@ def assemble(intent: Intent, ocean: dict, weather: dict, lang: str) -> FinalResp
 
     # 2. Evidence and honest caveats for each data source.
     for label, res in (("Ocean data", ocean), ("Weather data", weather)):
+        if res is None:
+            # Not planned for this intent (e.g. risk/pfz/route queries).
+            continue
         if not isinstance(res, dict) or "error" in res:
             reason = res.get("error", "no response") if isinstance(res, dict) else "no response"
             caveats.append(f"{label} is unavailable right now ({reason}).")
@@ -198,15 +209,31 @@ def assemble(intent: Intent, ocean: dict, weather: dict, lang: str) -> FinalResp
     else:
         answer = f"No data is available for {intent.location_name} at that time."
 
-    caveats.append("Risk models are proposed and require validation.")
+    caveats.append("Risk models are proposed, requires validation.")
 
     layers = [{"type": "marker", "name": intent.location_name,
                "lat": intent.lat, "lon": intent.lon}]
+    if pfz is not None:
+        # PFZ output (suitability for a bbox). The required wording is a caveat.
+        layers.append({"type": "pfz",
+                       "name": "PFZ suitability (suitability, not guarantee of fish presence)",
+                       "data": pfz})
+        _add_caveat(caveats, "PFZ is suitability, not guarantee of fish presence.")
+    if route is not None:
+        # Route output (A* path). The required wording is a caveat.
+        layers.append({"type": "route",
+                       "name": "Route (not a guaranteed safe route)",
+                       "data": route})
+        _add_caveat(caveats, "Routes are not a guaranteed safe route.")
 
-    return FinalResponse(
-        answer=answer, language=lang, warnings=warnings,
-        map_layers=layers, evidence=evidence, caveats=caveats,
-    )
+    resp_kwargs = dict(answer=answer, language=lang, warnings=warnings,
+                       map_layers=layers, evidence=evidence, caveats=caveats)
+    if risk is not None:
+        # risk is the compute_risk tool result (level, score, contributing
+        # factors, official-warning override). It is passed through as-is;
+        # no number is invented here.
+        resp_kwargs["risk"] = risk
+    return FinalResponse(**resp_kwargs)
 
 
 # ---------------- Number guard (used by the narrator) ----------------
