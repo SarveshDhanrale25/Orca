@@ -11,7 +11,7 @@ prompt §S1.3; gates and approved decisions are recorded here and in
 | T1 housekeeping + Docker | DONE | 113 tests, Docker healthy 8010 (21 Dec 2026) | – |
 | T2 architecture.md | DONE | 115 tests (21 Dec 2026) | – |
 | T3A risk research | DONE | `docs/risk_model.md` draft (20 Dec 2026) | Gate A answered |
-| T3B risk engine | DONE | 185 tests, scenarios 13/13 (21 Dec 2026) | – |
+| T3B risk engine | DONE | 185 tests, scenarios 13/13 (21 Dec 2026); `docs/agent_reports/T3B.md` | – |
 | T6 bulletin | TODO | | Gate C (PDF upload) |
 | T4 quality gate | TODO | | Gate B (orchestrator change) |
 | T5 distance engine | TODO | | |
