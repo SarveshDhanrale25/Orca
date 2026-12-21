@@ -137,6 +137,13 @@ Invoke-RestMethod -Method Post -Uri http://localhost:8000/query `
 `data_freshness` is derived from the most recent answer's evidence; it is empty
 before the first query.
 
+Readiness check for Docker: `backend/Dockerfile` runs
+`python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)"`
+as its `HEALTHCHECK`, so `docker compose ps` reports the backend as `healthy`
+only when this endpoint answers. The `refresh-data` and `refresh-warnings`
+services do not run uvicorn, so `docker-compose.yml` disables the inherited
+check for them (otherwise they would always be `unhealthy`).
+
 ## GET /map/layers
 
 Returns layers for the most recent answer (marker and any PFZ/route/geofence

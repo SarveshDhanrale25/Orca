@@ -41,6 +41,11 @@ services:
     volumes:
       - ./data:/app/data
     restart: unless-stopped
+    # Why: the backend image HEALTHCHECK probes the API (uvicorn on :8000),
+    # but refresh-data does not run uvicorn, so the inherited check would
+    # always fail. Disable it for the refresh jobs only.
+    healthcheck:
+      disable: true
 
   refresh-warnings:                                    # every 30 min: official warnings (SACHET)
     build:
@@ -53,6 +58,11 @@ services:
     volumes:
       - ./data:/app/data
     restart: unless-stopped
+    # Why: the backend image HEALTHCHECK probes the API (uvicorn on :8000),
+    # but refresh-warnings does not run uvicorn, so the inherited check would
+    # always fail. Disable it for the refresh jobs only.
+    healthcheck:
+      disable: true
 
   refresh:                                             # manual one-off: docker compose --profile tools run --rm refresh
     profiles: ["tools"]
