@@ -11,3 +11,4 @@ h5netcdf>=1.4
 h5py
 shapely>=2.0
 redis>=5
+pyyaml>=6.0

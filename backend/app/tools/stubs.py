@@ -6,13 +6,6 @@ _NOT_YET = "Not implemented yet."
 _ZERO_COST = {"distance": 0.0, "wave_penalty": 0.0, "current_penalty": 0.0, "hazard_penalty": 0.0, "total": 0.0}
 
 
-def compute_risk(**kw) -> dict:
-    return envelope("compute_risk", "error", kw, [], _NOT_YET, risk_level=None, risk_score=None, factors=[],
-                    official_warning_override={"applied": False, "warning_id": None,
-                                               "model_level_before_override": None},
-                    model_label="Proposed risk model - requires validation")
-
-
 def compute_pfz(**kw) -> dict:
     return envelope("compute_pfz", "error", kw, [], _NOT_YET,
                     cells={"type": "FeatureCollection", "features": []}, confidence="low",

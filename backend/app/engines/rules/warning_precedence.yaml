@@ -1,0 +1,43 @@
+# ORCA official-warning precedence — PROPOSED policy, approved at Gate A (21 Dec 2026, A5/A6).
+# Why: an official warning is safety-critical; the model may raise the minimum risk
+# level to match it, but must never lower the model's level below an active warning.
+#
+# Sources / rationale:
+# - CAP severity vocabulary already mapped in SACHET connector
+#   (backend/app/connectors/sachet_connector.py):
+#   Minor -> advisory, Moderate -> watch, Severe -> warning, Extreme -> severe_warning.
+# - IMD "Cyclone Warning in India: Standard Operation Procedure",
+#   https://mausam.imd.gov.in/imd_latest/contents/pdf/cyclone_sop.pdf,
+#   p.32 Table 1.3: Depression/Deep Depression -> "Fishermen advised not to venture
+#   into the open seas"; Cyclonic Storm and above -> "Total suspension of fishing
+#   operations".
+# - Gate A approved precedence (21 Dec 2026):
+#   severe_warning -> at least severe (score 75);
+#   warning        -> at least high (score 50);
+#   watch/advisory -> no forced level (context only).
+# - Gate A A6: if no scored factor is available, the engine keeps risk_level=null,
+#   risk_score=null and status insufficient_data; an active warning does not invent
+#   a model level. The weather tool still returns the warning separately for B.
+# - Only warnings returned by get_weather_hazards as active and region-relevant
+#   are passed to the engine; the engine itself has no clock and does not filter.
+#
+# PROPOSED – requires validation (approved 21 Dec 2026): the exact minimum levels
+# and scores are ORCA policy built on the official CAP severity wording above.
+
+precedence:
+  severe_warning:
+    min_level: severe
+    min_score: 75
+    source: "CAP Extreme -> severe_warning; IMD Cyclone SOP p.32 Table 1.3 (Cyclonic Storm+: total suspension of fishing operations)"
+  warning:
+    min_level: high
+    min_score: 50
+    source: "CAP Severe -> warning; IMD Cyclone SOP p.32 Table 1.3 (Depression/Deep Depression: advised not to venture into the open seas)"
+  watch:
+    min_level: null
+    min_score: null
+    source: "CAP Moderate -> watch; Gate A A5: context only, no forced level"
+  advisory:
+    min_level: null
+    min_score: null
+    source: "CAP Minor -> advisory; Gate A A5: context only, no forced level"

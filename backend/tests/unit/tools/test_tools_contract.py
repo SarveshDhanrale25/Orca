@@ -3,7 +3,7 @@ import json
 import pytest
 
 import app.tools as tools
-from conftest import WHEN, contract_errors, make_copernicus
+from conftest import WHEN, contract_errors
 
 
 def test_ocean_ok_matches_contract_and_values(data_dir):
@@ -73,7 +73,8 @@ def test_weather_outside_area_is_insufficient(data_dir):
 
 
 @pytest.mark.parametrize("name,def_name,kw", [
-    ("compute_risk", "RiskOutput", dict(lat=18.5, lon=72.0, time=WHEN)),
+    # compute_risk is no longer a stub: its real behaviour is covered by
+    # tests/unit/tools/test_risk_tool.py and tests/unit/engines/test_risk_engine.py.
     ("compute_pfz", "PFZOutput", dict(bbox=[70.5, 14.5, 74.5, 19.5], time=WHEN)),
     ("compute_route", "RouteOutput", dict(start={"lat": 18.9, "lon": 72.8}, end={"lat": 15.5, "lon": 73.8}, time=WHEN)),
     ("run_quality_gate", "QualityGateOutput", dict(evidence_list=[]))])
