@@ -128,26 +128,69 @@ def _measurement_for(group: dict, source_var: str, expected_unit: str):
     return {"value": value, "unit": unit, "evidence_ids": list(evidence_ids)}, value, None
 
 
-def _pick_warning(warnings, precedence: dict, rules: dict):
-    """Pick the qualifying active warning with the highest forced level.
+def _precedence_for(rules: dict) -> dict:
+    """Validate and return the configured severity -> precedence mapping.
 
-    Only warning/severe_warning have a forced level. Ties are deterministic:
-    latest valid_from first, then warning_id. The weather tool has already
-    filtered warnings by activity and region; the engine has no clock.
+    Why fail closed: a missing or empty warning_precedence block would
+    otherwise silently disable the official-warning override (F1a). Raising
+    turns that misconfiguration into a tool status="error" instead of an
+    understated risk level.
     """
-    best = None
-    for warning in warnings or []:
+    config = rules.get("warning_precedence")
+    if not isinstance(config, dict) or not config:
+        raise ValueError("risk rules have no warning_precedence configuration")
+    precedence = config.get("precedence")
+    if not isinstance(precedence, dict) or not precedence:
+        raise ValueError("warning_precedence has no precedence rules")
+    for severity, rule in precedence.items():
+        if not isinstance(rule, dict):
+            raise ValueError(f"warning precedence for {severity!r} is not a mapping")
+        min_level = rule.get("min_level")
+        if min_level is not None:
+            _level_rank(min_level, rules)   # raises for unknown levels
+            min_score = rule.get("min_score")
+            if not _number(min_score) or not (0 <= float(min_score) <= 100):
+                raise ValueError(f"warning precedence for {severity!r} has invalid min_score")
+    return precedence
+
+
+def _inspect_warnings(warnings, precedence: dict, rules: dict):
+    """Return (best_qualifying_warning, limitations) without applying anything.
+
+    Only warning/severe_warning force a level; a known watch/advisory severity
+    is valid context and is not a limitation. A malformed entry or unknown
+    severity is disclosed in limitations rather than silently dropped (F1a).
+    The weather tool has already filtered warnings by activity and region; the
+    engine has no clock. Ties are deterministic: latest valid_from first, then
+    warning_id.
+    """
+    limitations: list[str] = []
+    if warnings is None:
+        warnings = []
+    if not isinstance(warnings, list):
+        return None, ["Warnings input was not a list and was not applied."]
+    candidates = []
+    for index, warning in enumerate(warnings, start=1):
         if not isinstance(warning, dict):
+            limitations.append(f"Warning entry {index} is malformed and was not applied.")
             continue
-        severity = str(warning.get("severity", "")).lower()
+        raw_severity = warning.get("severity")
+        severity = raw_severity.lower() if isinstance(raw_severity, str) else ""
         rule = precedence.get(severity)
-        if not isinstance(rule, dict) or not rule.get("min_level"):
+        if not isinstance(rule, dict):
+            label = warning.get("warning_id") or f"entry {index}"
+            limitations.append(
+                f"Warning {label} has an unknown or missing severity {raw_severity!r} "
+                "and was not applied."
+            )
             continue
+        if not rule.get("min_level"):
+            continue   # watch/advisory: context only, no forced level (Gate A A5)
         rank = _level_rank(rule["min_level"], rules)
         key = (rank, str(warning.get("valid_from") or ""), str(warning.get("warning_id") or ""))
-        if best is None or key > best[0]:
-            best = (key, warning, rule)
-    return best
+        candidates.append((key, warning, rule))
+    best = max(candidates, key=lambda item: item[0]) if candidates else None
+    return best, limitations
 
 
 def compute(conditions: dict, hazards: dict, warnings: list, rules: dict) -> dict:
@@ -164,11 +207,19 @@ def compute(conditions: dict, hazards: dict, warnings: list, rules: dict) -> dic
         A dict with risk_level, risk_score, factors, official_warning_override and
         limitations. risk_level/risk_score are None when no scored factor is usable.
         The caller (tools/risk.py) builds the contract envelope and sets status.
+
+    Raises:
+        ValueError when the rules are missing/inconsistent (including missing or
+        empty warning_precedence; F1a). Malformed or unknown-severity warnings do
+        not raise; they are disclosed in limitations.
     """
     if not isinstance(conditions, dict) or not isinstance(hazards, dict):
         raise ValueError("conditions and hazards must be dictionaries")
     if not isinstance(rules, dict):
         raise ValueError("rules must be a dictionary")
+    # Validate precedence even when no factor is scored: a missing/empty block
+    # must never silently turn official warnings into a no-op (F1a).
+    precedence = _precedence_for(rules)
 
     factors: list[dict] = []
     limitations: list[str] = []
@@ -241,6 +292,9 @@ def compute(conditions: dict, hazards: dict, warnings: list, rules: dict) -> dic
     for name in rules.get("unscored") or []:
         limitations.append(f"{name} is not scored: no official threshold adopted.")
 
+    best, warning_limitations = _inspect_warnings(warnings, precedence, rules)
+    limitations.extend(warning_limitations)
+
     if not factors:
         # Gate A A6: no usable scored factor -> null level/score. An active official
         # warning does not manufacture a model level; B still shows the warning.
@@ -264,8 +318,6 @@ def compute(conditions: dict, hazards: dict, warnings: list, rules: dict) -> dic
         "model_level_before_override": None,
     }
 
-    precedence = (rules.get("warning_precedence") or {}).get("precedence") or {}
-    best = _pick_warning(warnings, precedence, rules)
     if best is not None:
         _, warning, rule = best
         forced_level = rule["min_level"]

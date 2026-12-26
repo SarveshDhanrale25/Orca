@@ -11,6 +11,7 @@ import json
 import pytest
 
 import app.tools as tools
+import app.tools.risk as risk_module
 from app.config import settings
 from app.schemas import QueryRequest
 from app.supervisor.orchestrator import handle_query
@@ -90,6 +91,34 @@ def test_compute_risk_bad_input_returns_valid_error_envelope(data_dir, kw):
     assert out["status"] == "error" and out["risk_level"] is None and out["risk_score"] is None
     assert out["factors"] == [] and out["evidence"] == []
     assert out["model_label"] == MODEL_LABEL
+
+
+def test_missing_warning_precedence_returns_error_envelope(data_dir, monkeypatch):
+    """Missing precedence config fails closed as a contract-valid error, never a silent no-op (F1a)."""
+    checked_warnings(data_dir)
+    bad_rules = {k: v for k, v in risk_module.load_rules().items() if k != "warning_precedence"}
+    monkeypatch.setattr(risk_module, "load_rules", lambda: bad_rules)
+    out = tools.compute_risk(lat=18.5, lon=72.0, time=WHEN)
+    assert contract_errors("RiskOutput", out) == []
+    assert out["status"] == "error"
+    assert out["risk_level"] is None and out["risk_score"] is None and out["factors"] == []
+    assert out["model_label"] == MODEL_LABEL
+
+
+def test_malformed_warning_surfaces_as_a_limitation_in_the_tool(data_dir, monkeypatch):
+    """A malformed warning from the weather tool becomes a visible limitation (F1a)."""
+    checked_warnings(data_dir)
+    real_weather = tools.get_weather_hazards
+
+    def weather_with_bad_warning(**kw):
+        res = copy.deepcopy(real_weather(**kw))
+        res["active_warnings"].append({"warning_id": "w_malformed", "severity": "???"})
+        return res
+
+    monkeypatch.setattr(tools, "get_weather_hazards", weather_with_bad_warning)
+    out = tools.compute_risk(lat=18.5, lon=72.0, time=WHEN)
+    assert contract_errors("RiskOutput", out) == []
+    assert any("w_malformed" in x and "unknown or missing severity" in x for x in out["limitations"])
 
 
 def test_compute_risk_never_raises_if_a_facade_crashes(data_dir, monkeypatch):
@@ -192,8 +221,13 @@ def test_risk_question_through_handle_query_with_fixtures(data_dir, monkeypatch)
     # Official warnings are the first content block (after answer/language), before risk.
     keys = list(data.keys())
     assert keys.index("warnings") < keys.index("risk")
-    # B's planner runs only compute_risk for a risk intent, so the warnings themselves
-    # live in the risk object's evidence/override; the response still has the warning slot first.
+    # F1b: the planner now runs get_weather_hazards for risk too, so active official
+    # warnings surface at the top of the response (previously warnings was []).
+    assert data["warnings"], "expected the active official warning at the top level"
+    assert data["warnings"][0]["text"] == "Cyclonic storm warning along the Konkan coast"
+    assert data["warnings"][0]["source"] == "IMD"
+    assert data["warnings"][0]["severity"] == "severe_warning"
+    assert any("SACHET" in e["source"] for e in data["evidence"])
     assert data["risk"] is not None and data["risk"]["function"] == "compute_risk"
     risk = data["risk"]
     assert risk["status"] in ("ok", "partial")
@@ -204,3 +238,28 @@ def test_risk_question_through_handle_query_with_fixtures(data_dir, monkeypatch)
     assert risk["official_warning_override"]["warning_id"] == "IN-EXTREME-RISK"
     assert any(e["data_kind"] == "official_warning" for e in risk["evidence"])
     assert any("requires validation" in c for c in data["caveats"])
+
+
+@pytest.mark.parametrize("query,intent", [
+    ("What is the PFZ near Mumbai tomorrow 6 AM?", "pfz"),
+    ("Route from Mumbai to Goa tomorrow 6 AM", "route"),
+])
+def test_pfz_and_route_questions_show_official_warnings_first(data_dir, monkeypatch, query, intent):
+    """F1b: pfz and route questions surface active official warnings before model output."""
+    checked_warnings(data_dir, [alert(
+        identifier=f"IN-EXTREME-{intent.upper()}", severity="Extreme",
+        effective="2026-12-06T00:00:00+05:30", expires="2026-12-08T00:00:00+05:30",
+        sent="2026-12-06T09:00:00+05:30",
+        headline="Cyclonic storm warning along the Konkan coast")])
+    monkeypatch.setattr(settings, "use_mocks", False)
+    monkeypatch.setattr(settings, "demo_now_ist", "2026-12-06T08:00:00+05:30")
+    monkeypatch.setattr(settings, "groq_api_key", "")
+    resp = asyncio.run(handle_query(QueryRequest(query=query)))
+    data = json.loads(resp.model_dump_json())
+    assert data["warnings"], f"{intent} question must show the active official warning"
+    assert data["warnings"][0]["text"] == "Cyclonic storm warning along the Konkan coast"
+    assert data["warnings"][0]["source"] == "IMD"
+    assert data["warnings"][0]["severity"] == "severe_warning"
+    keys = list(data.keys())
+    assert keys.index("warnings") < keys.index("map_layers")
+    assert any("SACHET" in e["source"] for e in data["evidence"])

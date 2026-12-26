@@ -133,7 +133,9 @@ Example: "Marine conditions near Mumbai tomorrow 6 AM".
    the time as IST. If the place or time is missing, the response is
    `insufficient`: no tool is called and the user is asked for the missing field.
 3. **Plan.** `backend/app/supervisor/planner.py` maps the intent to a fixed set
-   of tools. The LLM does not choose tools on the demo path.
+   of tools. The LLM does not choose tools on the demo path. Every intent plans
+   `get_weather_hazards` so active official warnings are shown first (F1b,
+   26 Dec 2026).
 4. **Orchestrate.** `backend/app/supervisor/orchestrator.py` calls the planned
    tools in parallel with an 8 s timeout and one retry. A failure becomes a
    caveat; successful tools keep their data.
@@ -236,9 +238,15 @@ Redis is down, tools run normally and the cache is skipped for 60 s.
   shows source, IST timestamp, freshness, coverage and confidence.
 - **Partial vs insufficient:** a missing variable becomes `null` and a caveat; it
   is never scored as zero or replaced by a default.
-- **Official warnings first:** warnings are rendered above model output. An
-  active official warning can raise risk but never be lowered by a model
-  (implemented with the precedence rules in T3).
+- **Official warnings first:** warnings are rendered above model output for
+  conditions, risk, PFZ and route questions (F1b, 26 Dec 2026: every planner
+  intent includes `get_weather_hazards`). An active official warning can raise
+  risk but never be lowered by a model (implemented with the precedence rules in
+  T3).
+- **Warning precedence fails closed:** missing/empty `warning_precedence` rules
+  raise inside the engine and become a tool `status: error`; malformed or
+  unknown-severity warnings are disclosed in `limitations` instead of silently
+  dropped (F1a, 26 Dec 2026).
 - **Fixture honesty:** `is_fixture: true` produces the DEMO DATA badge and a
   caveat.
 - **Freshness:** cache younger than 12 h is `fresh`, up to 36 h is `aging`,
@@ -301,6 +309,8 @@ so `docker-compose.yml` disables the inherited healthcheck for them.
 | 21 Dec 2026 | Wind YAML key `wind_speed_kt`, converted from `wind_speed_ms` by 3600/1852 with a 1e-6 kt comparison tolerance at inclusive bounds | IMD classes are in knots while the contract stores m/s; the tolerance only absorbs float/6-decimal boundary notation and nothing is rounded in output. | Storing wind thresholds in rounded m/s (shifts official boundaries). |
 | 21 Dec 2026 | Warning tie-break: highest forced level, then latest `valid_from`, then `warning_id` | Deterministic when several active warnings arrive. | Input list order (depends on feed order). |
 | 21 Dec 2026 | Partial inputs never upgraded to `ok`; warning override left `applied:false` with null ids when it does not raise | Honesty: a risk answer must expose missing/partial inputs, and the override record only names a warning that actually changed the level. | Reporting `ok` when both data and warnings were present but one input was partial. |
+| 26 Dec 2026 | F1a: missing/empty `warning_precedence` raises (tool `status: error`); malformed/unknown-severity warnings become limitations | A safety override must fail closed and no supplied warning may be silently dropped. | Treating missing precedence as "no override"; skipping bad warnings silently. |
+| 26 Dec 2026 | F1b: every planner intent includes `get_weather_hazards`; risk/pfz/route responses now carry top-level warnings and evidence | An official warning must appear first even when the question only asks for risk, PFZ or route; approved by the user on 26 Dec 2026. | Leaving warnings nested only in tool output; assembler-only extraction (pfz/route had no warning source). |
 | Part 2 | PostGIS planned for audit/alert history/zones | Spatial history and zone queries belong in a database, not JSON files. | Adding a database in Part 1 (scope and schedule risk). |
 
 ---
@@ -318,12 +328,10 @@ so `docker-compose.yml` disables the inherited healthcheck for them.
 - **The quality-gate engine is still T4 work** at the time of this document:
   until implemented, B does not call a quality gate. The current stub returns
   the `error` envelope, never a made-up check result.
-- **B's risk intent calls only `compute_risk`.** The response's top-level
-  `warnings` list is populated from `get_weather_hazards`, so for a risk-only
-  question active official warnings appear inside the risk object (override
-  and evidence) and the risk caveat is present, but the top-level warnings
-  list is empty until B wires risk evidence/warnings through (proposed with
-  Gate B in T4; B's code is not edited without approval).
+- **Top-level warnings come from `get_weather_hazards`.** Since F1b
+  (26 Dec 2026) the planner includes it for risk, PFZ and route too, so active
+  official warnings appear first. Tool results embedded in `risk`/`pfz`/`route`
+  are still passed through unchanged.
 - **PFZ, routing and PostGIS are Part 2.** `backend/app/engines/pfz_engine.py`
   and `backend/app/engines/route_astar.py` are placeholders.
 - **IMD fishermen bulletin is not ingested yet.** It is a PDF and is handled in

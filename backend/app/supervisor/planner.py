@@ -12,11 +12,16 @@ Mapping (fixed, mirrors the five specialist agents):
   conditions -> Data Acquisition + Ocean & Ecosystem + Weather & Hazard
                  tools: get_ocean_conditions, get_weather_hazards
   risk       -> Decision/Risk/Route
-                 tools: compute_risk
+                 tools: get_weather_hazards, compute_risk
   pfz        -> Decision/Risk/Route
-                 tools: compute_pfz
+                 tools: get_weather_hazards, compute_pfz
   route      -> Geospatial + Decision/Risk/Route
-                 tools: check_geofence, compute_route
+                 tools: get_weather_hazards, check_geofence, compute_route
+
+Why get_weather_hazards on every intent (F1b, approved): the assembler puts
+official warnings first only when the weather tool result is present; without
+it a risk-only/pfz/route question showed no warnings even when an active
+official warning existed. The extra call is cached like any other tool.
 """
 
 from app.schemas import Intent
@@ -28,15 +33,15 @@ PLAN_BY_INTENT: dict[str, dict] = {
     },
     "risk": {
         "agents": ["decision_risk_route"],
-        "tools": ["compute_risk"],
+        "tools": ["get_weather_hazards", "compute_risk"],
     },
     "pfz": {
         "agents": ["decision_risk_route"],
-        "tools": ["compute_pfz"],
+        "tools": ["get_weather_hazards", "compute_pfz"],
     },
     "route": {
         "agents": ["geospatial", "decision_risk_route"],
-        "tools": ["check_geofence", "compute_route"],
+        "tools": ["get_weather_hazards", "check_geofence", "compute_route"],
     },
 }
 

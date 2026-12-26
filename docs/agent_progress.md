@@ -12,11 +12,17 @@ prompt §S1.3; gates and approved decisions are recorded here and in
 | T2 architecture.md | DONE | 115 tests (21 Dec 2026) | – |
 | T3A risk research | DONE | `docs/risk_model.md` draft (20 Dec 2026) | Gate A answered |
 | T3B risk engine | DONE | 185 tests, scenarios 13/13 (21 Dec 2026); `docs/agent_reports/T3B.md` | – |
-| T6 bulletin | TODO | | Gate C (PDF upload) |
-| T4 quality gate | TODO | | Gate B (orchestrator change) |
+| F1 safety fixes | DONE | 197 tests, scenarios 13/13 (26 Dec 2026); `docs/agent_reports/F1.md` | – |
+| T6 bulletin | TODO | | Gate C (user directed agent to fetch official PDF) |
+| T4 quality gate | TODO | | Gate B approved in principle; show exact diff |
 | T5 distance engine | TODO | | |
-| T7 official geofence data | TODO | | Gate D |
+| T7 official geofence data | TODO | | Gate D (official sources; candidate table first) |
 | T8 closing PR | TODO | | |
+| P1 PFZ engine | TODO | | Gate E (official INCOIS methodology) |
+| P2 route engine | TODO | | Gate F (official land/depth data) |
+| P3 scenarios/docs | TODO | | |
+| P4 PostGIS | TODO | | start only after P1–P3 green; schedule ask |
+| P5 freeze | TODO | | ask demo date |
 
 ## Approved decisions (Gate A, 21 Dec 2026)
 
@@ -38,20 +44,49 @@ prompt §S1.3; gates and approved decisions are recorded here and in
   exposes alerts, not the threshold table. A8 IMD 14 Nov 2026 press release
   stays unused (0 KB / HTTP 404).
 
+## New approvals (26 Dec 2026, "ALL REMAINING WORK")
+
+- **Gate C:** user directed the agent to search/browse and download the latest
+  official IMD fishermen PDF itself, recording source URL, issue/validity and
+  retrieval date; no fabrication or stale cached copy.
+- **Gate B:** approved as recommended — `orchestrator.py` calls
+  `run_quality_gate` after the planned tools and appends `warn`/`fail` details
+  to caveats; also surface `compute_risk` warnings/evidence on risk-only
+  questions (delivered via F1b in `planner.py`). Exact T4 orchestrator diff
+  must be shown before editing.
+- **Gate D:** use only official and verified sources for geofences; present the
+  candidate table before adding zones; find the official Malvan boundary.
+- **F1:** implemented and green 26 Dec 2026 (`docs/agent_reports/F1.md`):
+  warning precedence fails closed; malformed/unknown-severity warnings become
+  limitations; `get_weather_hazards` is planned for risk/pfz/route so official
+  warnings appear first.
+- **F1b user approval:** exact planner diff recorded in the F1 report (only
+  `get_weather_hazards` added to risk/pfz/route; no assembler change needed).
+
 ## Open gates
 
-- **Gate B (T4):** approve the exact `backend/app/supervisor/orchestrator.py`
-  diff before B's file is edited. Full diff will be shown with T4.
-- **Gate C (T6):** user downloads the latest IMD Mumbai fishermen bulletin and
-  uploads the PDF with download date/time.
-- **Gate D (T7):** user approves the official-geofence candidate table before
-  any zone is added.
+- **Gate B (T4):** Gate B approved in principle (26 Dec 2026); exact
+  `backend/app/supervisor/orchestrator.py` diff will be shown before editing.
+- **Gate C (T6):** user directed the agent to fetch the official IMD PDF
+  itself; agent downloaded `mausam.imd.gov.in/mumbai/mcdata/fisherman.pdf`
+  (HTTP 200, 1,117,493 bytes, server Last-Modified 9 Sep 2026, text issue date
+  9 Sep 2026) and RSMC New Delhi archive bulletins dated 25 Dec 2026 for
+  North/South Maharashtra and Goa. T6 curation pending verification of the
+  newest valid official bulletin for the coast.
+- **Gate D (T7):** candidate table of official geofence sources must be
+  presented for approval before any zone is added; Malvan official boundary
+  still missing (box stays `verified:false`).
+- **Gate E (P1):** find and cite official INCOIS PFZ methodology/numbers;
+  stop before PFZ code.
+- **Gate F (P2):** official land/depth data (recommend GEBCO subset lon
+  70.5–74.5, lat 14.5–19.5), exact download steps/licence and approved safe
+  depth/vessel draft; stop before route code.
 
 ## Notes
 
 - Previous count was 115 tests; 1 stub test for `compute_risk` was removed
   because the stub is now a real tool, and 71 new risk tests were added
-  (185 total).
+  (185 total); F1 added 12 safety tests (197 total).
 - The user's uncommitted edits (`.env.example`, `README.md`,
-  `docs/demo_script.md`, and the 8010 parts of `docker-compose.yml`) are not
-  committed by Developer A.
+  `docs/demo_script.md`, and the 8010 parts of `docker-compose.yml` /
+  `docs/api_guide.md`) are not committed by Developer A.

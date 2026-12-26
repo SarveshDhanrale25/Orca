@@ -202,6 +202,52 @@ def test_warning_precedence_matrix(rules, severity, model_level, wave, model_sco
         assert override["model_level_before_override"] is None
 
 
+def test_malformed_or_unknown_severity_warnings_become_limitations(rules):
+    """A malformed or unknown-severity warning is disclosed, never silently dropped (F1a)."""
+    bad = ["not-a-dict",
+           {"warning_id": "w_bad", "severity": "catastrophic"},
+           {"warning_id": "w_missing"}]
+    out = run(wave=0.5, warnings=bad, rules=rules)
+    assert out["risk_level"] == "low"
+    assert out["official_warning_override"]["applied"] is False
+    text = " ".join(out["limitations"])
+    assert "Warning entry 1 is malformed and was not applied." in text
+    assert "Warning w_bad has an unknown or missing severity 'catastrophic'" in text
+    assert "Warning w_missing has an unknown or missing severity None" in text
+
+
+def test_malformed_warning_limitation_survives_the_no_factor_result(rules):
+    """Even with no scored factor, a malformed warning is disclosed in limitations."""
+    out = run(warnings=[{"warning_id": "w_nf", "severity": "catastrophic"}], rules=rules)
+    assert out["risk_level"] is None and out["risk_score"] is None
+    assert any("w_nf" in x and "unknown or missing severity" in x for x in out["limitations"])
+
+
+def test_known_watch_warning_is_context_only_without_a_warning_limitation(rules):
+    """A known watch/advisory severity is valid context, not an error (Gate A A5)."""
+    out = run(wave=0.5, warnings=[warning("watch", "w_watch")], rules=rules)
+    assert out["risk_level"] == "low"
+    assert out["official_warning_override"]["applied"] is False
+    assert not any("Warning" in x and "not applied" in x for x in out["limitations"])
+
+
+@pytest.mark.parametrize("mutate", [
+    lambda r: r.pop("warning_precedence"),
+    lambda r: r.__setitem__("warning_precedence", None),
+    lambda r: r.__setitem__("warning_precedence", {}),
+    lambda r: r.__setitem__("warning_precedence", {"precedence": {}}),
+    lambda r: r.__setitem__("warning_precedence", {"precedence": {"warning": {"min_level": "high"}}}),
+])
+def test_missing_or_malformed_warning_precedence_raises(rules, mutate):
+    """Missing/empty/malformed precedence fails closed instead of silently disabling warnings (F1a)."""
+    bad = copy.deepcopy(rules)
+    mutate(bad)
+    with pytest.raises(ValueError):
+        compute(cond(0.5), {}, [], bad)       # scored factor present
+    with pytest.raises(ValueError):
+        compute({}, {}, [], bad)              # no scored factor: still fail closed
+
+
 def test_highest_severity_wins_and_ties_are_deterministic(rules):
     """The strongest warning wins and ties resolve deterministically by time then id."""
     low = run(wave=0.5, rules=rules)

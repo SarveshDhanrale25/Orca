@@ -263,6 +263,13 @@ Rules implemented in `warning_precedence.yaml` and `risk_engine.py`:
 5. Rationale: IMD Cyclone SOP p.32 Table 1.3 escalates from "advised not to
    venture" (Depression/Deep Depression) to "total suspension of fishing
    operations" (Cyclonic Storm and above), matching the high/severe minimums.
+6. Fail-closed configuration (F1a, 26 Dec 2026): a missing, empty or malformed
+   `warning_precedence` block raises inside the pure engine, so
+   `compute_risk` returns a contract-valid `status: error` envelope instead of
+   silently applying no override.
+7. Malformed warning entries (not mappings) and warnings with a missing or
+   unknown severity are disclosed in `limitations` and not applied; a known
+   `watch`/`advisory` warning is valid context only (no limitation).
 
 ---
 
@@ -286,7 +293,8 @@ and warning filtering behave identically), merges evidence deduplicated by
 - `evidence` is the union of the input evidence; every scored measurement
   references evidence present in that union.
 - `limitations` combines input-tool limitations and engine limitations
-  (missing/invalid scored factors and all unscored variables).
+  (missing/invalid scored factors, all unscored variables, and malformed or
+  unknown-severity warnings per F1a).
 - `reason` is plain language; `model_label` is always
   `"Proposed risk model - requires validation"`.
 
