@@ -16,7 +16,3 @@ def compute_route(**kw) -> dict:
     return envelope("compute_route", "error", kw, [], _NOT_YET, path=None, distance_km=None, distance_nm=None,
                     cost_breakdown=dict(_ZERO_COST), hazards_avoided=[],
                     disclaimer="Computed route is not a guaranteed safe route.")
-
-
-def run_quality_gate(**kw) -> dict:
-    return envelope("run_quality_gate", "error", kw, [], _NOT_YET, overall="fail", checks=[], conflicts=[])

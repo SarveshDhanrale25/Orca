@@ -73,11 +73,11 @@ def test_weather_outside_area_is_insufficient(data_dir):
 
 
 @pytest.mark.parametrize("name,def_name,kw", [
-    # compute_risk is no longer a stub: its real behaviour is covered by
-    # tests/unit/tools/test_risk_tool.py and tests/unit/engines/test_risk_engine.py.
+    # compute_risk and run_quality_gate are no longer stubs: their real behaviour
+    # is covered by tests/unit/tools/test_risk_tool.py, tests/unit/engines/test_risk_engine.py
+    # and tests/unit/tools/test_quality_tool.py + tests/unit/quality_gate/test_quality_gate.py.
     ("compute_pfz", "PFZOutput", dict(bbox=[70.5, 14.5, 74.5, 19.5], time=WHEN)),
-    ("compute_route", "RouteOutput", dict(start={"lat": 18.9, "lon": 72.8}, end={"lat": 15.5, "lon": 73.8}, time=WHEN)),
-    ("run_quality_gate", "QualityGateOutput", dict(evidence_list=[]))])
+    ("compute_route", "RouteOutput", dict(start={"lat": 18.9, "lon": 72.8}, end={"lat": 15.5, "lon": 73.8}, time=WHEN))])
 def test_stubs_are_valid_and_say_not_implemented(name, def_name, kw):
     out = getattr(tools, name)(**kw)
     assert contract_errors(def_name, out) == [] and out["status"] == "error" and out["function"] == name

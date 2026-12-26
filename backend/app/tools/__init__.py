@@ -4,7 +4,8 @@ from app.cache import cached_tool
 from app.tools.ocean import get_ocean_conditions as _get_ocean_conditions
 from app.tools.geofence import check_geofence, check_route_geofence
 from app.tools.risk import compute_risk
-from app.tools.stubs import compute_pfz, compute_route, run_quality_gate
+from app.tools.quality import run_quality_gate
+from app.tools.stubs import compute_pfz, compute_route
 from app.tools.weather import get_weather_hazards as _get_weather_hazards
 
 get_ocean_conditions = cached_tool("get_ocean_conditions")(_get_ocean_conditions)

@@ -14,7 +14,7 @@ prompt §S1.3; gates and approved decisions are recorded here and in
 | T3B risk engine | DONE | 185 tests, scenarios 13/13 (21 Dec 2026); `docs/agent_reports/T3B.md` | – |
 | F1 safety fixes | DONE | 197 tests, scenarios 13/13 (26 Dec 2026); `docs/agent_reports/F1.md` | – |
 | T6 bulletin | DONE | 211 tests, scenarios 13/13 (26 Dec 2026); `docs/agent_reports/T6.md` | SACHET reuse terms ask (non-blocking) |
-| T4 quality gate | TODO | | Gate B approved in principle; show exact diff |
+| T4 quality gate | IN PROGRESS | Engine + tool DONE, 305 tests (26 Dec 2026): `backend/app/quality_gate/` checks, `backend/app/tools/quality.py`, stub removed | Gate B: exact `backend/app/supervisor/orchestrator.py` diff shown 26 Dec 2026, awaiting approval before editing |
 | T5 distance engine | TODO | | |
 | T7 official geofence data | TODO | | Gate D (official sources; candidate table first) |
 | T8 closing PR | TODO | | |
@@ -49,10 +49,10 @@ prompt §S1.3; gates and approved decisions are recorded here and in
 - **Gate C:** user directed the agent to search/browse and download the latest
   official IMD fishermen PDF itself, recording source URL, issue/validity and
   retrieval date; no fabrication or stale cached copy.
-- **Gate B:** approved as recommended — `orchestrator.py` calls
+- **Gate B:** approved as recommended — `backend/app/supervisor/orchestrator.py` calls
   `run_quality_gate` after the planned tools and appends `warn`/`fail` details
   to caveats; also surface `compute_risk` warnings/evidence on risk-only
-  questions (delivered via F1b in `planner.py`). Exact T4 orchestrator diff
+  questions (delivered via F1b in `backend/app/supervisor/planner.py`). Exact T4 orchestrator diff
   must be shown before editing.
 - **Gate D:** use only official and verified sources for geofences; present the
   candidate table before adding zones; find the official Malvan boundary.
@@ -65,8 +65,10 @@ prompt §S1.3; gates and approved decisions are recorded here and in
 
 ## Open gates
 
-- **Gate B (T4):** Gate B approved in principle (26 Dec 2026); exact
-  `backend/app/supervisor/orchestrator.py` diff will be shown before editing.
+- **Gate B (T4):** Gate B approved in principle (26 Dec 2026); the exact
+  `backend/app/supervisor/orchestrator.py` diff was shown to the user on
+  26 Dec 2026 and awaits approval before editing that file. Developer A's
+  T4 files (quality gate engine + tool + tests + docs) are complete and green.
 - **Gate C (T6):** RESOLVED for data (26 Dec 2026) - agent checked
   `mausam.imd.gov.in/mumbai/mcdata/fisherman.pdf` first (HTTP 200, but stale
   9 Sep 2026 PDF) and curated the current official RSMC New Delhi PDF (25 Dec
@@ -89,7 +91,13 @@ prompt §S1.3; gates and approved decisions are recorded here and in
 
 - Previous count was 115 tests; 1 stub test for `compute_risk` was removed
   because the stub is now a real tool, and 71 new risk tests were added
-  (185 total); F1 added 12 safety tests (197 total).
+  (185 total); F1 added 12 safety tests (197 total); T6 added 14 (211 total).
+- T4 engine + tool added 95 tests (freshness/coverage/conflict/provenance/
+  uncertainty, contract validation, input errors, determinism, schema lock)
+  and removed 1 `run_quality_gate` stub case (305 total). The orchestrator
+  wiring and its test remain pending Gate B approval, so T4 is not marked DONE.
+- Teampfl research alignment (reference only, no invented thresholds) is in
+  `docs/plan/06_TEAMPFL_RESEARCH_ALIGNMENT.md`.
 - The user's uncommitted edits (`.env.example`, `README.md`,
   `docs/demo_script.md`, and the 8010 parts of `docker-compose.yml` /
   `docs/api_guide.md`) are not committed by Developer A.

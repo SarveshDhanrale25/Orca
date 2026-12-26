@@ -59,7 +59,7 @@ The non-negotiable rules that shape the architecture:
    |         (place/time)   (fixed table)   (parallel tools, 8 s timeout, 1 retry)
    |                                              |
    |                                              v
-   |                                   A's tool facade (7 functions)
+   |                                   A's tool facade (8 functions)
    |                                   backend/app/tools/__init__.py
    |                                              |
    |            +-------------------------------+-------------------------------+
@@ -145,9 +145,10 @@ Example: "Marine conditions near Mumbai tomorrow 6 AM".
    evidence and returns the standard envelope.
 6. **Quality checks.** `backend/app/quality_gate` inspects the evidence:
    freshness, coverage, provenance and cross-source conflicts. Conflicts are
-   **flagged, never silently resolved**. Wiring the gate into B's orchestrator
-   is T4; Gate B was approved in principle on 26 Dec 2026 and the exact
-   `backend/app/supervisor/orchestrator.py` diff will be shown before editing.
+   **flagged, never silently resolved**. T4 engine and `run_quality_gate` tool
+   are implemented (26 Dec 2026); the Gate B wiring in
+   `backend/app/supervisor/orchestrator.py` is pending user approval of the
+   exact diff (shown 26 Dec 2026) before that file is edited.
 7. **Assemble.** `backend/app/supervisor/response_assembler.py` puts official
    warnings first, builds the template answer only from tool values, converts
    display units (for example wind in km/h and knots) and adds honest caveats
@@ -195,6 +196,56 @@ fields. Every measurement is `{value, unit, evidence_ids}` with a fixed unit set
 Evidence confidence is `low`, `medium` or `high`; model forecasts are never
 `high`. Fixtures carry `is_fixture: true` and freshness `unknown` on purpose.
 Changing any of this requires both developers, a version note and tests.
+
+### Quality gate (T4, implemented 26 Dec 2026)
+
+`run_quality_gate(evidence_list)` is a deterministic check over evidence objects
+only; it never reads the clock or fetches data. Output `overall` is the worst
+status of the four contract checks (`pass` < `warn` < `fail`). Tool `status` is
+`ok` when checks ran (even if `overall` is `warn`/`fail`), `insufficient_data`
+for an empty list (all four checks fail: an empty list is not an all-clear) and
+`error` for invalid input. Invalid/missing `freshness.status`,
+`coverage.status`, `confidence`, `is_fixture`, `variables`, `evidence_id` or
+unknown fields are input errors. Missing `source`/`valid_at`/`fetched_at` are
+**provenance** failures (`overall: fail`, offending ids named), not input
+errors.
+
+| Check (contract enum) | pass | warn | fail |
+|---|---|---|---|
+| `freshness` | all `fresh` or `unknown` (fixtures/static), demo-data note on fixtures | any `aging` or unrecognised status | any `stale` |
+| `coverage` | all `full` | any `partial` (carries the snapping/gap note) or unrecognised status | any `none` |
+| `conflict` | single source per numeric variable, or agreeing readings on the approved path | variable reported by several sources without numeric readings, or readings above tolerance | never |
+| `uncertainty` | all `medium`/`high` | any `low` (quotes the evidence `reason`) or unrecognised confidence | provenance failure (folded here, see below) |
+
+- **Provenance is folded into `uncertainty`.** `QualityCheck.check` only allows
+  `freshness|coverage|conflict|uncertainty` (contract is law), so a provenance
+  violation sets the `uncertainty` check to `fail` and keeps the offending ids
+  and missing fields in `detail` / `evidence_ids`. Every evidence object must
+  carry source `source_id`+`name`, and `valid_at`/`fetched_at` as IST `+05:30`
+  timestamps; duplicate `evidence_id`s fail. `check_provenance` also validates
+  local-measurement references (`evidence_ids` must exist and be valid; only
+  non-null values need references) for engine-level callers.
+- **Conflict tolerance is disabled by default.** No official or user-approved
+  numeric tolerance exists for ORCA variables, so none is invented. Evidence
+  objects carry no measured values/units, so the tool path can only report
+  variable/source overlap ("nothing numeric to compare", status `warn`) when
+  several sources claim the same numeric variable; `active_warnings` and
+  `restricted_zones` are non-numeric and excluded. The pure engine
+  `detect_conflicts(readings, tolerance)` compares same-variable/same-unit
+  readings across **different** sources and flags any non-zero difference when
+  `tolerance` is `None`; a future approved tolerance is a relative difference
+  `|a-b| / max(|a|,|b|)`. Same-source readings, different units and single-source
+  groups are never flagged as conflicts. Flagged entries use the contract shape
+  `{variable, values, resolution: "flagged_not_resolved"}`; timing/`data_kind`/
+  resolution differences are reported in the check `detail` because the
+  contract has no fields for them.
+- **Wiring (Gate B, pending exact-diff approval).** The proposed orchestrator
+  change collects unique evidence from all tool results (the same `evidence_id`
+  reported by several tools is one piece of evidence), calls
+  `run_quality_gate` once per response in `build_response` (so `/query` and SSE
+  share it), and appends each returned `limitations` entry (the warn/fail check
+  details) to `resp.caveats`. The gate is never called for `insufficient`
+  responses.
 
 ---
 
@@ -314,6 +365,9 @@ so `docker-compose.yml` disables the inherited healthcheck for them.
 | 26 Dec 2026 | F1b: every planner intent includes `get_weather_hazards`; risk/pfz/route responses now carry top-level warnings and evidence | An official warning must appear first even when the question only asks for risk, PFZ or route; approved by the user on 26 Dec 2026. | Leaving warnings nested only in tool output; assembler-only extraction (pfz/route had no warning source). |
 | 26 Dec 2026 | T6: IMD fishermen bulletin is a hand-curated fixture (`data/fixtures/warnings/curated.json`, `source_id: "imd"`), current RSMC New Delhi PDF used after the Mausam Mumbai endpoint returned a stale 9 Sep 2026 PDF | The bulletin is a PDF without a stable machine format; manual curation with source URL, retrieval time and reviewer keeps every number traceable, and `is_fixture: true` + confidence `medium` make it honest. | Scraping the stale Mausam PDF; OCR/parser automation for one demo window; hiding SACHET results when curated exists. |
 | 26 Dec 2026 | T6: curated high-sea warning mapped to CAP Moderate -> `watch` (context only); coastal/high-wave `Nil` produces no alert; text matching unchanged | The bulletin has no CAP severity; its only warning was beyond 75 km and its coastal belts were Nil, so it must not raise the model level. | Dropping the high-sea context warning; treating every bulletin line as Severe. |
+| 26 Dec 2026 | T4: quality gate lives in `backend/app/quality_gate/` + `backend/app/tools/quality.py`; four contract checks; overall = worst present status; fixtures pass freshness with a demo-data note; coverage `partial` keeps its snapping note | T4 spec and contract enum; a zero-count status must not outrank a present one, and fixtures are honest official snapshots, not stale live data. | Calling a stale or empty list a pass; adding a `provenance` value to `QualityCheck.check` without a contract change. |
+| 26 Dec 2026 | T4: provenance violations are reported through the `uncertainty` check (`fail`) with offending ids; provenance validates source/IST timestamps/duplicate ids and optional measurement links | Contract enum has no `provenance` value; folding keeps output contract-valid while still failing the answer. | Silently dropping provenance failures; editing the schema without approval. |
+| 26 Dec 2026 | T4: no invented conflict tolerance; evidence-only path says "nothing to compare" unless a numeric variable is claimed by >= 2 sources; `detect_conflicts` tolerance defaults to `None` (disabled, any non-zero difference flagged) with relative-difference option for an approved tolerance; context differences go in `detail` | No official/user-approved tolerance exists for ORCA variables; the teampfl 0.3 C/1.0 C examples are illustrative. Cross-source disagreement must be flagged, never auto-resolved. | Hard-coding 0.3/1.0 C; picking a "winner" source; reporting "no conflict" when nothing numeric was compared. |
 | Part 2 | PostGIS planned for audit/alert history/zones | Spatial history and zone queries belong in a database, not JSON files. | Adding a database in Part 1 (scope and schedule risk). |
 
 ---
@@ -328,9 +382,21 @@ so `docker-compose.yml` disables the inherited healthcheck for them.
   classes; every output carries `"Proposed risk model - requires validation"`
   and `docs/risk_model.md` records the sources and approved decisions. Wave
   period, gusts, visibility, rain rate and current speed are not scored.
-- **The quality-gate engine is still T4 work** at the time of this document:
-  until implemented, B does not call a quality gate. The current stub returns
-  the `error` envelope, never a made-up check result.
+- **Quality-gate wiring is pending Gate B exact-diff approval.** The engine
+  (`backend/app/quality_gate/`) and the real `run_quality_gate` tool are
+  implemented and tested (T4, 26 Dec 2026; the old stub is gone), but until the
+  shown `backend/app/supervisor/orchestrator.py` diff is approved B does not call the gate in chat.
+- **Quality-gate limits.** Evidence objects carry no numeric values or units,
+  so the chat tool can only flag cross-source numeric-variable overlap, not
+  actual numeric disagreement; numeric conflict resolution uses
+  `detect_conflicts` once approved readings are supplied. Provenance failure
+  appears under the `uncertainty` check because the contract enum has no
+  `provenance` value. Conflict tolerance is disabled by default because no
+  official/user-approved tolerance exists. Research features not in the
+  evidence contract (separate observation/forecast/retrieval ages, quality
+  states, derived-product input lineage) are mapped in
+  `docs/plan/06_TEAMPFL_RESEARCH_ALIGNMENT.md`; they need contract changes and
+  are not silently approximated.
 - **Top-level warnings come from `get_weather_hazards`.** Since F1b
   (26 Dec 2026) the planner includes it for risk, PFZ and route too, so active
   official warnings appear first. Tool results embedded in `risk`/`pfz`/`route`

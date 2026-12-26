@@ -114,6 +114,32 @@ def make_warnings(dirpath: Path, alerts: list, fetched: str = "2026-12-06T10:00:
         "items_seen": len(alerts), "newest_alert_sent": newest, "alerts": alerts}), encoding="utf-8")
 
 
+def evidence(evidence_id="ev_test_0001", *, source_id="open_meteo", name="Open-Meteo",
+             variables=("wind_speed_ms",), freshness="fresh", coverage="full", coverage_note=None,
+             confidence="medium", is_fixture=False, reason="Model forecast for the requested cell.",
+             valid_at="2026-12-06T11:30:00+05:30", fetched_at="2026-12-06T10:00:00+05:30"):
+    """A minimal evidence.schema.json-shaped dict for quality-gate tests (valid by default)."""
+    return {
+        "evidence_id": evidence_id,
+        "source": {"source_id": source_id, "name": name, "dataset_id": "test-dataset",
+                   "url": "https://open-meteo.com/", "license": "test fixture"},
+        "data_kind": "forecast",
+        "variables": list(variables),
+        "location": {"lat": 18.5, "lon": 72.0},
+        "issued_at": None,
+        "valid_at": valid_at,
+        "fetched_at": fetched_at,
+        "spatial_resolution_km": 9.0,
+        "freshness": {"status": freshness, "age_minutes": None if freshness in ("unknown", "fresh") else 900},
+        "coverage": {"status": coverage, "fraction": None, "note": coverage_note},
+        "confidence": confidence,
+        "is_fixture": is_fixture,
+        "checksum_sha256": None,
+        "warnings": [],
+        "reason": reason,
+    }
+
+
 def alert(identifier="IN-1_1", sender="IMD-Mumbai", event="High Waves", severity="Moderate", area="Raigad, Ratnagiri, Sindhudurg districts of Maharashtra",
           effective="2026-12-06T08:00:00+05:30", expires="2026-12-08T08:00:00+05:30", sent="2026-12-06T09:00:00+05:30",
           msg_type="Alert", status="Actual", references=None, headline="High waves along the Konkan coast"):
