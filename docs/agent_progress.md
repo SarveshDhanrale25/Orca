@@ -13,7 +13,7 @@ prompt §S1.3; gates and approved decisions are recorded here and in
 | T3A risk research | DONE | `docs/risk_model.md` draft (20 Dec 2026) | Gate A answered |
 | T3B risk engine | DONE | 185 tests, scenarios 13/13 (21 Dec 2026); `docs/agent_reports/T3B.md` | – |
 | F1 safety fixes | DONE | 197 tests, scenarios 13/13 (26 Dec 2026); `docs/agent_reports/F1.md` | – |
-| T6 bulletin | TODO | | Gate C (user directed agent to fetch official PDF) |
+| T6 bulletin | DONE | 211 tests, scenarios 13/13 (26 Dec 2026); `docs/agent_reports/T6.md` | SACHET reuse terms ask (non-blocking) |
 | T4 quality gate | TODO | | Gate B approved in principle; show exact diff |
 | T5 distance engine | TODO | | |
 | T7 official geofence data | TODO | | Gate D (official sources; candidate table first) |
@@ -67,12 +67,15 @@ prompt §S1.3; gates and approved decisions are recorded here and in
 
 - **Gate B (T4):** Gate B approved in principle (26 Dec 2026); exact
   `backend/app/supervisor/orchestrator.py` diff will be shown before editing.
-- **Gate C (T6):** user directed the agent to fetch the official IMD PDF
-  itself; agent downloaded `mausam.imd.gov.in/mumbai/mcdata/fisherman.pdf`
-  (HTTP 200, 1,117,493 bytes, server Last-Modified 9 Sep 2026, text issue date
-  9 Sep 2026) and RSMC New Delhi archive bulletins dated 25 Dec 2026 for
-  North/South Maharashtra and Goa. T6 curation pending verification of the
-  newest valid official bulletin for the coast.
+- **Gate C (T6):** RESOLVED for data (26 Dec 2026) - agent checked
+  `mausam.imd.gov.in/mumbai/mcdata/fisherman.pdf` first (HTTP 200, but stale
+  9 Sep 2026 PDF) and curated the current official RSMC New Delhi PDF (25 Dec
+  2026 2100 IST, valid 25-29 Dec 2026) into
+  `data/fixtures/warnings/curated.json` with full provenance; details in
+  `docs/agent_reports/T6.md`. Remaining non-blocking ask: NDMA SACHET policy
+  page has an empty copyright section and no explicit reuse licence, so the
+  user was asked whether public-feed use with source links is acceptable for
+  the demo or written permission is required.
 - **Gate D (T7):** candidate table of official geofence sources must be
   presented for approval before any zone is added; Malvan official boundary
   still missing (box stays `verified:false`).

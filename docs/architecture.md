@@ -147,7 +147,7 @@ Example: "Marine conditions near Mumbai tomorrow 6 AM".
    freshness, coverage, provenance and cross-source conflicts. Conflicts are
    **flagged, never silently resolved**. Wiring the gate into B's orchestrator
    is T4; Gate B was approved in principle on 26 Dec 2026 and the exact
-   `orchestrator.py` diff will be shown before editing.
+   `backend/app/supervisor/orchestrator.py` diff will be shown before editing.
 7. **Assemble.** `backend/app/supervisor/response_assembler.py` puts official
    warnings first, builds the template answer only from tool values, converts
    display units (for example wind in km/h and knots) and adds honest caveats
@@ -312,6 +312,8 @@ so `docker-compose.yml` disables the inherited healthcheck for them.
 | 21 Dec 2026 | Partial inputs never upgraded to `ok`; warning override left `applied:false` with null ids when it does not raise | Honesty: a risk answer must expose missing/partial inputs, and the override record only names a warning that actually changed the level. | Reporting `ok` when both data and warnings were present but one input was partial. |
 | 26 Dec 2026 | F1a: missing/empty `warning_precedence` raises (tool `status: error`); malformed/unknown-severity warnings become limitations | A safety override must fail closed and no supplied warning may be silently dropped. | Treating missing precedence as "no override"; skipping bad warnings silently. |
 | 26 Dec 2026 | F1b: every planner intent includes `get_weather_hazards`; risk/pfz/route responses now carry top-level warnings and evidence | An official warning must appear first even when the question only asks for risk, PFZ or route; approved by the user on 26 Dec 2026. | Leaving warnings nested only in tool output; assembler-only extraction (pfz/route had no warning source). |
+| 26 Dec 2026 | T6: IMD fishermen bulletin is a hand-curated fixture (`data/fixtures/warnings/curated.json`, `source_id: "imd"`), current RSMC New Delhi PDF used after the Mausam Mumbai endpoint returned a stale 9 Sep 2026 PDF | The bulletin is a PDF without a stable machine format; manual curation with source URL, retrieval time and reviewer keeps every number traceable, and `is_fixture: true` + confidence `medium` make it honest. | Scraping the stale Mausam PDF; OCR/parser automation for one demo window; hiding SACHET results when curated exists. |
+| 26 Dec 2026 | T6: curated high-sea warning mapped to CAP Moderate -> `watch` (context only); coastal/high-wave `Nil` produces no alert; text matching unchanged | The bulletin has no CAP severity; its only warning was beyond 75 km and its coastal belts were Nil, so it must not raise the model level. | Dropping the high-sea context warning; treating every bulletin line as Severe. |
 | Part 2 | PostGIS planned for audit/alert history/zones | Spatial history and zone queries belong in a database, not JSON files. | Adding a database in Part 1 (scope and schedule risk). |
 
 ---
@@ -335,8 +337,13 @@ so `docker-compose.yml` disables the inherited healthcheck for them.
   are still passed through unchanged.
 - **PFZ, routing and PostGIS are Part 2.** `backend/app/engines/pfz_engine.py`
   and `backend/app/engines/route_astar.py` are placeholders.
-- **IMD fishermen bulletin is not ingested yet.** It is a PDF and is handled in
-  T6 with a manually verified curated copy.
+- **IMD fishermen bulletin is a frozen, manually curated copy.** `data/fixtures/warnings/curated.json`
+  holds the 25 Dec 2026 RSMC New Delhi bulletin (valid 25-29 Dec 2026) because the Mausam Mumbai
+  endpoint still served the 9 Sep 2026 PDF on 26 Dec 2026. It is `is_fixture: true` with confidence
+  `medium` and needs re-curation for any later period; it is not an automated ingest.
+- **SACHET reuse terms are unconfirmed.** The NDMA website policy has an empty copyright section and
+  permits linking, not explicitly copying alert text; ORCA links every alert to its SACHET URL and
+  the open question was sent to the user on 26 Dec 2026.
 - **Geofences are nearly empty.** `data/geofences/zones.geojson` contains only an
   approximate Malvan box; an empty result is reported as "not checked", never
   "safe".

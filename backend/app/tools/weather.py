@@ -26,7 +26,8 @@ def get_weather_hazards(lat, lon, time) -> dict:
         return envelope(f, "error", inputs, [], f"Weather data could not be read ({type(e).__name__}).",
                         hazards=empty, active_warnings=[])
 
-    evidence = [e for e in (wx.evidence, wn.evidence) if e]
+    curated_evidence = list(wn.extra_evidence)
+    evidence = [e for e in (wx.evidence, wn.evidence) if e] + curated_evidence
     notes = wx.notes + wn.notes
     if wx.available:
         hazards = {k: meas(wx.values.get(k), u, [wx.evidence["evidence_id"]]) for k, u in _UNITS.items()}
@@ -36,11 +37,12 @@ def get_weather_hazards(lat, lon, time) -> dict:
     if not wn.checked:
         notes = notes + ([_WARNINGS_NOT_CHECKED] if _WARNINGS_NOT_CHECKED not in notes else [])
 
-    if not wx.available and wn.evidence is None:
+    if not wx.available and wn.evidence is None and not curated_evidence:
         status, reason = "insufficient_data", "No weather data or warning list matched the request."
     elif wx.available and wn.checked:
         status = "ok"
-        reason = f"Weather hazards at {lat:.2f}N {lon:.2f}E from an Open-Meteo forecast and the SACHET warning list."
+        reason = (f"Weather hazards at {lat:.2f}N {lon:.2f}E from an Open-Meteo forecast and the SACHET warning list"
+                  + (" plus a curated IMD fishermen bulletin." if curated_evidence else "."))
     else:
         status = "partial"
         reason = (f"Weather hazards at {lat:.2f}N {lon:.2f}E: " +

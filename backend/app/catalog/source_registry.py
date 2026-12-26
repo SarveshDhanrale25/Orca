@@ -13,8 +13,13 @@ SOURCES = {
     },
     "sachet_ndma": {
         "name": "NDMA SACHET public alerts (IMD, INCOIS, state authorities)",
-        "license": "Public CAP emergency alerts. Terms of use not yet reviewed.",
+        "license": "Public CAP emergency alerts. SACHET WebsitePolicy allows linking; no explicit reuse licence found (see docs/data_sources.md).",
         "url": "https://sachet.ndma.gov.in/",
+    },
+    "imd": {
+        "name": "India Meteorological Department (IMD) fishermen warning bulletin (Mausam Mumbai endpoint, current RSMC New Delhi archive as fallback)",
+        "license": "Official public IMD fishermen warning PDF; curated manually with source URL and retrieval time (see docs/data_sources.md).",
+        "url": "https://mausam.imd.gov.in/mumbai/mcdata/fisherman.pdf",
     },
     "geofence_registry": {
         "name": "ORCA geofence registry (curated official zones)",

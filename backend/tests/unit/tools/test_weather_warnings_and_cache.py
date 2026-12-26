@@ -3,7 +3,7 @@ import json
 import app.tools as tools
 from app import cache
 from app.config import settings
-from conftest import WHEN, alert, contract_errors, make_warnings
+from conftest import ROOT, WHEN, alert, contract_errors, make_warnings
 
 WN = "2026-12-06T11:30:00+05:30"
 
@@ -34,6 +34,20 @@ def test_unconfirmed_warnings_downgrade_to_partial(data_dir):
     make_warnings(data_dir / "fixtures" / "warnings", [], newest=None)          # dead feed
     out = tools.get_weather_hazards(lat=18.5, lon=72.0, time=WHEN)
     assert out["status"] == "partial" and any("could not be confirmed" in x for x in out["limitations"])
+
+
+def test_weather_includes_the_curated_imd_bulletin_warning_even_without_a_forecast(data_dir):
+    make_warnings(data_dir / "fixtures" / "warnings", [], fetched="2026-12-26T10:00:00+05:30",
+                  newest="2026-12-26T09:00:00+05:30")
+    curated = (ROOT / "data" / "fixtures" / "warnings" / "curated.json").read_text(encoding="utf-8")
+    (data_dir / "fixtures" / "warnings" / "curated.json").write_text(curated, encoding="utf-8")
+    out = tools.get_weather_hazards(lat=18.5, lon=72.0, time="2026-12-26T12:00:00+05:30")
+    assert contract_errors("WeatherHazardsOutput", out) == []
+    assert out["status"] == "partial" and len(out["active_warnings"]) == 1
+    assert out["active_warnings"][0]["warning_id"] == "IMD-FISHERMAN-20261225-D2"
+    ev = [e for e in out["evidence"] if e["source"]["source_id"] == "imd"]
+    assert len(ev) == 1 and ev[0]["is_fixture"] is True and ev[0]["confidence"] == "medium"
+    assert out["active_warnings"][0]["evidence_ids"] == [ev[0]["evidence_id"]]
 
 
 # ---------- Redis cache (tested with a fake client) ----------
