@@ -105,11 +105,50 @@ a failed download keeps the old file. Redis (optional, `REDIS_URL`) caches tool 
 the data files' modification times, so a refresh invalidates it at once, and a Redis outage never breaks a question.
 
 ## Geofence zones (data/geofences/zones.geojson)
-Curated by hand, one official source per zone (see `data/geofences/README.md`). The file starts empty on purpose: until a
-zone is added, the geofence tools answer `insufficient_data` and say that an empty result is not an all-clear.
+Curated by hand, one official source per zone (see `data/geofences/README.md`). The file currently contains only the
+user-approved approximate Malvan box (`verified:false`). Until verified zones are added (awaiting Gate D approval), an
+empty or unmatched geofence result must never be read as "all clear".
 Checked on 7 Dec 2026:
 - West coast monsoon fishing ban: 1 June to 31 July every year (61 days). The Centre bans fishing beyond 12 nautical miles
   (traditional non-motorised boats exempt) and the states ban mechanised/motorised boats inside 12 nm for the same period.
   Maharashtra has extended its own ban in some years, so dates must be entered per year with their order as the source.
 - Malvan Marine Sanctuary (Sindhudurg): notified 13 Apr 1987, 29.122 km2 (core 3.182, buffer 25.94). The coordinates in the
   1987 gazette schedule do not reproduce those areas, so an official boundary file is needed before it is used.
+
+T7 research (26 Dec 2026, Gate D pending - full candidate table in `docs/agent_reports/T7.md`; no zone added yet):
+- **Goa no-fishing Areas A, B, C** (official polygons, proposed for addition): Order `DF/ENF/FSHNG-ZNE-NOTI/2022` dated
+  12 Dec 2022, Official Gazette Series I No. 37 dated 15 Dec 2022 (pp. 1191-1192), made under s.4(1) of the Goa Marine
+  Fishing Regulation Act, 1980 and superseding Order `ENF/FSH/15` dated 28-03-2002. Prohibits fishing by any means and by
+  any fishing vessel including anchoring in Areas A/B/C (each a 4-point, 0.30' x 0.30' polygon marked by four buoys),
+  immediate effect, no expiry. Source: https://fisheries.goa.gov.in/wp-content/uploads/2026/02/No-fishing-Zone-dated-15-12-2022.pdf
+  (mirror https://www.goa.gov.in/wp-content/uploads/2024/08/No-fishing-Zone-dated-15-12-2022.pdf; listed on
+  https://fisheries.goa.gov.in/state-enforcement/).
+- **2026 monsoon bans**: Centre (Dept of Fisheries) order dated 16 Mar 2026, File No. j-2103035/1/2026-Fy (E-27594), under
+  Rule 14(e) of the Sustainable Harnessing of Fisheries in the EEZ Rules, 2025 - West Coast 1 Jun-31 Jul 2026, Indian EEZ
+  beyond territorial waters, traditional non-motorised exempt; Maharashtra Gazette Extraordinary Part 4-B, dated
+  30 Jun 2026 (order dated 29 Jun 2026) substitutes "15 August" for "31 July" in clause (3) of the 1983 order
+  `FDX-1481/22167/181/12-ADF` (state territorial waters); no Goa 2026 order found on https://fisheries.goa.gov.in/gazettes/
+  (only "Monsoon Fishing Ban - 2024" listed). No official 12 nm/EEZ geometry in hand, so no seasonal zone is added.
+- **12 nm line / EEZ**: G.S.R. 216(E) dated 2 Apr 2025 and corrigendum G.S.R. 253(E) dated 22 Apr 2025 (UN DOALOS deposit
+  M.Z.N.168.2025.LOS, 24 Apr 2025) publish baseline point coordinates only; low-water line, 12 nm line and EEZ boundary
+  polygons/shapefiles are not published in a usable form - left out.
+- **Offshore platform designated areas**: S.O. 135(E) dated 13 Jan 2009 (original Table, numbered 1-247, Shore Datum Everest
+  1830; OCR too garbled to use) as amended by S.O. 2565(E) dated 12 Jun 2025 (adds "including fishing vessels" to the entry/passage prohibition,
+  adds Marine and Coastal Police Vessels, adds Table A with 172 WGS-84 points). Designated area = installation/platform
+  and up to 500 m around it (para 3 exceptions for cable/pipeline repair, installation services/inspection/transport,
+  navigation safety and saving life/property). Official geometry is point coordinates + the 500 m rule, not polygons;
+  124 Table A points lie inside REGION_BBOX, 46 are north of 19.5 N and 2 are on the east coast (row 170 is malformed
+  in the gazette text). Not added under the no-approximation rule; a derived 500 m-circle layer flagged `verified:false`
+  would need explicit Gate D approval. Sources: https://urja.dghindia.gov.in/dgh/files/Gazette_2009.pdf and
+  https://egazette.gov.in/WriteReadData/2025/263760.pdf.
+- **Mumbai port limits**: notifications dated 28 May 1982, 26 Oct 2006 (GSR 672(E)/No. 5221) and 27 Apr 2017 (No. 1170)
+  are cited in TAMP/ABMP orders, but no full port-limit coordinate table/polygon was located; legacy mumbaiport.gov.in PDF
+  links return an HTML shell. The Port Lighterage Anchorage rectangle 18°55'-18°57'N, 72°37'-72°43.5'E (TAMP orders) is an
+  anchorage tariff area, not a port limit or restriction - left out.
+- **NHO Notices to Mariners / DG Shipping**: Special Edition 2024 Notice 9 (naval exercise/danger areas, incl. three
+  noise-ranging boxes off Goa inside/overlapping the Goa 2022 areas) and Special Notice 4C (examination anchorages) are
+  temporary, NAVAREA-warning-activated operational notices, not permanent prohibited zones; DG Shipping MS Notice 11 of
+  2017 is a TSS/safety-fairway routing measure. Left out of static zones.
+- **Malvan Marine Sanctuary**: WII Final Report May 2023 (TR no/2023/11) Tables 5-7 give corners of proposed reorganized
+  complexes (a recommendation to the State Govt, not a notified boundary); the Management Plan 2020-21 to 2029-30 Table 1
+  has only the same approximate 5+5 GPS points. Official boundary still missing; the approximate box stays `verified:false`.

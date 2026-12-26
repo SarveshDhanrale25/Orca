@@ -16,7 +16,7 @@ prompt §S1.3; gates and approved decisions are recorded here and in
 | T6 bulletin | DONE | 211 tests, scenarios 13/13 (26 Dec 2026); `docs/agent_reports/T6.md` | SACHET reuse terms ask (non-blocking) |
 | T4 quality gate | IN PROGRESS | Engine + tool DONE, 305 tests (26 Dec 2026): `backend/app/quality_gate/` checks, `backend/app/tools/quality.py`, stub removed | Gate B: exact `backend/app/supervisor/orchestrator.py` diff shown 26 Dec 2026, awaiting approval before editing |
 | T5 distance engine | DONE | 356 tests, scenarios 13/13 (26 Dec 2026); `docs/agent_reports/T5.md` | - |
-| T7 official geofence data | TODO | | Gate D (official sources; candidate table first) |
+| T7 official geofence data | IN PROGRESS | Gate D research done 26 Dec 2026: candidate table in `docs/agent_reports/T7.md`; 3 Goa 2022 no-fishing polygons usable; other sources lack official geometry | Gate D (approve candidate table before adding zones); official Malvan boundary file |
 | T8 closing PR | TODO | | |
 | P1 PFZ engine | TODO | | Gate E (official INCOIS methodology) |
 | P2 route engine | TODO | | Gate F (official land/depth data) |
@@ -78,9 +78,18 @@ prompt §S1.3; gates and approved decisions are recorded here and in
   page has an empty copyright section and no explicit reuse licence, so the
   user was asked whether public-feed use with source links is acceptable for
   the demo or written permission is required.
-- **Gate D (T7):** candidate table of official geofence sources must be
-  presented for approval before any zone is added; Malvan official boundary
-  still missing (box stays `verified:false`).
+- **Gate D (T7):** candidate table delivered 26 Dec 2026 in
+  `docs/agent_reports/T7.md` (research only; `data/geofences/zones.geojson` unchanged). Only
+  the 3 Goa 2022 no-fishing polygons (Areas A/B/C) are proposed for addition
+  (`restricted`, `verified:true`). No official geometry exists in hand for the
+  2026 monsoon bans (Central/Maharashtra; no Goa 2026 order located), the
+  12 nm/EEZ line (baseline points only), Mumbai port limits (only the PLA
+  anchorage rectangle), NHO exercise/danger areas, or TSS. Platform 500 m
+  designated areas (S.O. 135(E) 2009 as amended by S.O. 2565(E) 2025) have
+  official point coordinates and a 500 m rule but no official polygon; the
+  124 in-region WGS-84 Table A points could only be added as derived 500 m
+  circles flagged `verified:false` if the user approves. Malvan official
+  boundary is still missing; the approximate box stays `verified:false`.
 - **Gate E (P1):** find and cite official INCOIS PFZ methodology/numbers;
   stop before PFZ code.
 - **Gate F (P2):** official land/depth data (recommend GEBCO subset lon
@@ -101,6 +110,11 @@ prompt §S1.3; gates and approved decisions are recorded here and in
   clamps round-off so antipodal pairs give pi*R instead of NaN; no tool changed.
 - Teampfl research alignment (reference only, no invented thresholds) is in
   `docs/plan/06_TEAMPFL_RESEARCH_ALIGNMENT.md`.
+- T7 research (26 Dec 2026) recorded in `docs/agent_reports/T7.md`: only the
+  3 Goa 2022 no-fishing polygons have official geometry (proposed for
+  addition, pending Gate D); all other searched sources lack usable geometry
+  (2026 monsoon bans, 12 nm/EEZ line, Mumbai port limits, NHO areas, TSS,
+  Malvan official boundary).
 - The user's uncommitted edits (`.env.example`, `README.md`,
   `docs/demo_script.md`, and the 8010 parts of `docker-compose.yml` /
   `docs/api_guide.md`) are not committed by Developer A.
