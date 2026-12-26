@@ -146,7 +146,8 @@ Example: "Marine conditions near Mumbai tomorrow 6 AM".
 6. **Quality checks.** `backend/app/quality_gate` inspects the evidence:
    freshness, coverage, provenance and cross-source conflicts. Conflicts are
    **flagged, never silently resolved**. Wiring the gate into B's orchestrator
-   is T4 and waits for Gate B approval.
+   is T4; Gate B was approved in principle on 26 Dec 2026 and the exact
+   `orchestrator.py` diff will be shown before editing.
 7. **Assemble.** `backend/app/supervisor/response_assembler.py` puts official
    warnings first, builds the template answer only from tool values, converts
    display units (for example wind in km/h and knots) and adds honest caveats
