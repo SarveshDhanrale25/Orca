@@ -15,7 +15,7 @@ prompt §S1.3; gates and approved decisions are recorded here and in
 | F1 safety fixes | DONE | 197 tests, scenarios 13/13 (26 Dec 2026); `docs/agent_reports/F1.md` | – |
 | T6 bulletin | DONE | 211 tests, scenarios 13/13 (26 Dec 2026); `docs/agent_reports/T6.md` | SACHET reuse terms ask (non-blocking) |
 | T4 quality gate | IN PROGRESS | Engine + tool DONE, 305 tests (26 Dec 2026): `backend/app/quality_gate/` checks, `backend/app/tools/quality.py`, stub removed | Gate B: exact `backend/app/supervisor/orchestrator.py` diff shown 26 Dec 2026, awaiting approval before editing |
-| T5 distance engine | TODO | | |
+| T5 distance engine | DONE | 356 tests, scenarios 13/13 (26 Dec 2026); `docs/agent_reports/T5.md` | - |
 | T7 official geofence data | TODO | | Gate D (official sources; candidate table first) |
 | T8 closing PR | TODO | | |
 | P1 PFZ engine | TODO | | Gate E (official INCOIS methodology) |
@@ -96,6 +96,9 @@ prompt §S1.3; gates and approved decisions are recorded here and in
   uncertainty, contract validation, input errors, determinism, schema lock)
   and removed 1 `run_quality_gate` stub case (305 total). The orchestrator
   wiring and its test remain pending Gate B approval, so T4 is not marked DONE.
+- T5 added 51 tests: `backend/tests/unit/engines/test_distance_engine.py`
+  (356 total). `backend/app/processing/point_extractor.py` `haversine_km` now
+  clamps round-off so antipodal pairs give pi*R instead of NaN; no tool changed.
 - Teampfl research alignment (reference only, no invented thresholds) is in
   `docs/plan/06_TEAMPFL_RESEARCH_ALIGNMENT.md`.
 - The user's uncommitted edits (`.env.example`, `README.md`,

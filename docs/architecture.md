@@ -101,7 +101,7 @@ used.
 | `backend/app/tools` | A | Public facade: `get_ocean_conditions`, `get_weather_hazards`, `compute_risk`, `compute_pfz`, `check_geofence`, `check_route_geofence`, `compute_route`, `run_quality_gate`. |
 | `backend/app/connectors` | A | One file per source; Copernicus NetCDF, Open-Meteo grid, SACHET CAP warnings. |
 | `backend/app/processing` | A | UTC -> IST and unit normalisation, nearest ocean cell, NetCDF reading. |
-| `backend/app/engines` | A | Deterministic, side-effect-free engines (geofence and risk today; distance in T5; PFZ/route in Part 2). |
+| `backend/app/engines` | A | Deterministic, side-effect-free engines (geofence, risk and distance today; PFZ/route in Part 2). |
 | `backend/app/engines/rules` | A | YAML thresholds and warning precedence, each value with a source. |
 | `backend/app/quality_gate` | A | Freshness, coverage, provenance and conflict checks over evidence. |
 | `backend/app/catalog/source_registry.py` | A | One list of sources, datasets, licences and region bounds. |

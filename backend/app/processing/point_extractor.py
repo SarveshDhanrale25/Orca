@@ -13,7 +13,9 @@ def haversine_km(lat1, lon1, lat2, lon2):
     dphi = p2 - p1
     dlmb = np.radians(lon2) - np.radians(lon1)
     a = np.sin(dphi / 2) ** 2 + np.cos(p1) * np.cos(p2) * np.sin(dlmb / 2) ** 2
-    return 2 * EARTH_RADIUS_KM * np.arcsin(np.sqrt(a))
+    # Clamp round-off: near-antipodal points can give a = 1 + 1e-16, which
+    # would make arcsin NaN instead of the correct half-circumference pi*R.
+    return 2 * EARTH_RADIUS_KM * np.arcsin(np.sqrt(np.clip(a, 0.0, 1.0)))
 
 
 def nearest_time(times: list[datetime], target: datetime, tolerance_min: float):
