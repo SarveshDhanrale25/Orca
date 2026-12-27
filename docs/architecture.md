@@ -109,7 +109,9 @@ used.
 | `backend/app/config.py` | A+B | Settings: data mode, demo clock, snapping, freshness, warnings, Redis, Groq. |
 | `contracts/schemas` | A+B | JSON schemas for the request, intent, evidence, engine I/O and final response. |
 | `data/fixtures` | A | Frozen Copernicus/Open-Meteo/warning snapshot for offline demos and tests. |
-| `data/geofences` | A | Curated official zones and the rules for adding one. |
+| `data/geofences` | A | Curated official zones, official source coordinates in `sources/`, build/verify rules. |
+| `scripts/build_zones.py` | A | Build `data/geofences/zones.geojson` deterministically from `data/geofences/sources/` (`--check` compares). |
+| `scripts/verify_zones.py` | A | Validate zones against official sources: shapes, ids, `verified:false` allowlist, region, radius, area. |
 | `data/processed` | A | Runtime live cache written by the refresh jobs (git-ignored). |
 | `data/raw` | A | Raw downloads and probes (git-ignored). |
 | `scripts/refresh_data.py` | A | Prefetch Copernicus, Open-Meteo and warnings; atomic file replace. |
@@ -145,10 +147,11 @@ Example: "Marine conditions near Mumbai tomorrow 6 AM".
    evidence and returns the standard envelope.
 6. **Quality checks.** `backend/app/quality_gate` inspects the evidence:
    freshness, coverage, provenance and cross-source conflicts. Conflicts are
-   **flagged, never silently resolved**. T4 engine and `run_quality_gate` tool
-   are implemented (26 Dec 2026); the Gate B wiring in
-   `backend/app/supervisor/orchestrator.py` is pending user approval of the
-   exact diff (shown 26 Dec 2026) before that file is edited.
+   **flagged, never silently resolved**. T4 engine, the `run_quality_gate` tool
+   and the Gate B orchestrator wiring are implemented (W1, 27 Dec 2026): the
+   orchestrator collects uniquely identified evidence from all tool results,
+   calls `run_quality_gate` once per response and appends warn/fail details to
+   `caveats`.
 7. **Assemble.** `backend/app/supervisor/response_assembler.py` puts official
    warnings first, builds the template answer only from tool values, converts
    display units (for example wind in km/h and knots) and adds honest caveats
@@ -239,13 +242,14 @@ errors.
   `{variable, values, resolution: "flagged_not_resolved"}`; timing/`data_kind`/
   resolution differences are reported in the check `detail` because the
   contract has no fields for them.
-- **Wiring (Gate B, pending exact-diff approval).** The proposed orchestrator
-  change collects unique evidence from all tool results (the same `evidence_id`
-  reported by several tools is one piece of evidence), calls
+- **Wiring (Gate B, implemented W1 27 Dec 2026).** The orchestrator collects
+  unique evidence from all tool results (the same `evidence_id` reported by
+  several tools is one piece of evidence; first occurrence kept), calls
   `run_quality_gate` once per response in `build_response` (so `/query` and SSE
   share it), and appends each returned `limitations` entry (the warn/fail check
-  details) to `resp.caveats`. The gate is never called for `insufficient`
-  responses.
+  details) to `resp.caveats`. Malformed tool results are skipped; a failing gate
+  call adds a safe caveat instead of breaking the response. The gate is never
+  called for `insufficient` responses.
 
 ---
 
@@ -308,8 +312,12 @@ Redis is down, tools run normally and the cache is skipped for 60 s.
   actually used is reported. Farther away means `insufficient_data`.
 - **Geofences:** an empty zone file returns `insufficient_data` with the explicit
   note that this is **not** an all-clear. A point on an edge counts as inside
-  (the safe side). An approximate boundary is flagged `verified: false` and the
-  limitation is shown.
+  (the safe side). An approximate/derived boundary is flagged `verified: false`
+  and the limitation is shown. `data/geofences/zones.geojson` currently has 128 zones: the
+  approximate Malvan box (`verified:false`), 3 verified Goa 2022 no-fishing
+  polygons, and 124 derived 500 m geodesic circles (`verified:false`) around
+  the in-region WGS-84 offshore platform points of S.O. 2565(E) 2025 Table A
+  (Gate D decisions; see `data/geofences/README.md`).
 - **Determinism:** engines are pure functions; no randomness and no clock inside
   an engine. Time is passed in.
 
@@ -368,6 +376,9 @@ so `docker-compose.yml` disables the inherited healthcheck for them.
 | 26 Dec 2026 | T4: quality gate lives in `backend/app/quality_gate/` + `backend/app/tools/quality.py`; four contract checks; overall = worst present status; fixtures pass freshness with a demo-data note; coverage `partial` keeps its snapping note | T4 spec and contract enum; a zero-count status must not outrank a present one, and fixtures are honest official snapshots, not stale live data. | Calling a stale or empty list a pass; adding a `provenance` value to `QualityCheck.check` without a contract change. |
 | 26 Dec 2026 | T4: provenance violations are reported through the `uncertainty` check (`fail`) with offending ids; provenance validates source/IST timestamps/duplicate ids and optional measurement links | Contract enum has no `provenance` value; folding keeps output contract-valid while still failing the answer. | Silently dropping provenance failures; editing the schema without approval. |
 | 26 Dec 2026 | T4: no invented conflict tolerance; evidence-only path says "nothing to compare" unless a numeric variable is claimed by >= 2 sources; `detect_conflicts` tolerance defaults to `None` (disabled, any non-zero difference flagged) with relative-difference option for an approved tolerance; context differences go in `detail` | No official/user-approved tolerance exists for ORCA variables; the teampfl 0.3 C/1.0 C examples are illustrative. Cross-source disagreement must be flagged, never auto-resolved. | Hard-coding 0.3/1.0 C; picking a "winner" source; reporting "no conflict" when nothing numeric was compared. |
+| 27 Dec 2026 | W1/Gate B: orchestrator collects unique evidence (first occurrence per `evidence_id`), calls `run_quality_gate` once in `build_response` (not for `insufficient`), appends gate limitations to caveats, and fails safe if the gate call errors | Approved Gate B decision; one gate call covers `/query` and SSE, and the quality result must be visible to the user without being able to break an answer. | Calling the gate per tool; silently dropping gate warnings; skipping the gate on tool errors. |
+| 27 Dec 2026 | W1/Gate D: `data/geofences/zones.geojson` is built by `scripts/build_zones.py` from official coordinates in `data/geofences/sources/` and verified by `scripts/verify_zones.py`; add the 3 Goa 2022 no-fishing polygons (`restricted`, `verified:true`) | Gate D1 approval; official order prints exact vertices and the zone is permanent with no season. | Digitizing by eye; adding a season not stated in the order. |
+| 27 Dec 2026 | W1/Gate D2 (Option B): add 124 derived 500 m geodesic circles (`verified:false`, `restricted`) around the in-region WGS-84 Table A points of S.O. 2565(E) 2025; `applies_to` discloses derivation, para 3 exceptions and incomplete list; Malvan stays approximate; no PLA rectangle, no monsoon zone without official geometry | Gate D2 approval; the gazette gives coordinates plus a 500 m legal designated distance, not polygons, and the 2009 Everest-1830 table is unusable, so the list is incomplete. | Leaving platforms out entirely; inventing official polygons or para 3 exemptions; digitizing port or monsoon boundaries without geometry. |
 | Part 2 | PostGIS planned for audit/alert history/zones | Spatial history and zone queries belong in a database, not JSON files. | Adding a database in Part 1 (scope and schedule risk). |
 
 ---
@@ -382,10 +393,10 @@ so `docker-compose.yml` disables the inherited healthcheck for them.
   classes; every output carries `"Proposed risk model - requires validation"`
   and `docs/risk_model.md` records the sources and approved decisions. Wave
   period, gusts, visibility, rain rate and current speed are not scored.
-- **Quality-gate wiring is pending Gate B exact-diff approval.** The engine
-  (`backend/app/quality_gate/`) and the real `run_quality_gate` tool are
-  implemented and tested (T4, 26 Dec 2026; the old stub is gone), but until the
-  shown `backend/app/supervisor/orchestrator.py` diff is approved B does not call the gate in chat.
+- **Quality-gate wiring is implemented.** Since W1 (27 Dec 2026) the
+  orchestrator calls the real `run_quality_gate` once per response and appends
+  warn/fail check details (for example low-confidence evidence) to caveats.
+  The engine and tool have been in place since T4 (26 Dec 2026).
 - **Quality-gate limits.** Evidence objects carry no numeric values or units,
   so the chat tool can only flag cross-source numeric-variable overlap, not
   actual numeric disagreement; numeric conflict resolution uses
@@ -410,9 +421,15 @@ so `docker-compose.yml` disables the inherited healthcheck for them.
 - **SACHET reuse terms are unconfirmed.** The NDMA website policy has an empty copyright section and
   permits linking, not explicitly copying alert text; ORCA links every alert to its SACHET URL and
   the open question was sent to the user on 26 Dec 2026.
-- **Geofences are nearly empty.** `data/geofences/zones.geojson` contains only an
-  approximate Malvan box; an empty result is reported as "not checked", never
-  "safe".
+- **Geofences cover only what has official coordinates.** `data/geofences/zones.geojson`
+  contains the approximate Malvan box, 3 verified Goa 2022 no-fishing polygons,
+  and 124 **derived** 500 m platform circles (`verified:false`) whose list may
+  be incomplete (the 2009 original table is unusable) and whose para 3
+  exceptions are not modelled. Monsoon bans, the 12 nm/EEZ line, Mumbai port
+  limits, naval exercise areas and TSS have no official geometry in hand and are
+  omitted; the official Malvan boundary is still missing. An unmatched result is
+  reported as "no listed zone contains this point", never "safe". See
+  `data/geofences/README.md` and `docs/agent_reports/W1.md`.
 - **Warnings are text-matched**, so a broad "Arabian Sea" alert can appear for a
   point it does not strictly cover. That is deliberate over-inclusion.
 - **Chlorophyll is coarse** (about 28 km, daily) and SST is a model value at

@@ -79,6 +79,25 @@ def _add_caveat(caveats: list[str], text: str) -> None:
         caveats.append(text)
 
 
+def _collect_evidence(by_name: dict) -> list[dict]:
+    """Unique evidence objects from all tool results (same evidence_id = one)."""
+    seen: set[str] = set()
+    out: list[dict] = []
+    for res in by_name.values():
+        if not isinstance(res, dict) or not isinstance(res.get("evidence"), list):
+            continue
+        for ev in res["evidence"]:
+            if not isinstance(ev, dict):
+                continue
+            ev_id = ev.get("evidence_id")
+            if isinstance(ev_id, str):
+                if ev_id in seen:
+                    continue
+                seen.add(ev_id)
+            out.append(ev)
+    return out
+
+
 async def run_planned_tools(intent, tool_names: list[str]) -> dict:
     """Run the planned tools in parallel (per-tool timeout + one retry).
 
@@ -102,6 +121,18 @@ def build_response(intent, lang: str, by_name: dict) -> FinalResponse:
     for name, res in by_name.items():
         if isinstance(res, dict) and "error" in res:
             _add_caveat(resp.caveats, f"{name} failed: {res['error']}")
+    # T4 quality gate (Gate B): inspect unique evidence from all tool results;
+    # warn/fail check details become caveats. Never crashes the response.
+    try:
+        gate = call_tool("run_quality_gate", evidence_list=_collect_evidence(by_name))
+    except Exception as exc:
+        gate = {"status": "error", "error": type(exc).__name__}
+    if isinstance(gate, dict):
+        if gate.get("status") == "error":
+            _add_caveat(resp.caveats, f"quality gate failed: {gate.get('error', 'unknown error')}")
+        else:
+            for lim in gate.get("limitations", []):
+                _add_caveat(resp.caveats, str(lim))
     return resp
 
 

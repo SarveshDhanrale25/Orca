@@ -105,22 +105,45 @@ a failed download keeps the old file. Redis (optional, `REDIS_URL`) caches tool 
 the data files' modification times, so a refresh invalidates it at once, and a Redis outage never breaks a question.
 
 ## Geofence zones (data/geofences/zones.geojson)
-Curated by hand, one official source per zone (see `data/geofences/README.md`). The file currently contains only the
-user-approved approximate Malvan box (`verified:false`). Until verified zones are added (awaiting Gate D approval), an
-empty or unmatched geofence result must never be read as "all clear".
-Checked on 7 Dec 2026:
+Built by `scripts/build_zones.py` from official source coordinates in `data/geofences/sources/` and verified by
+`scripts/verify_zones.py` (see `data/geofences/README.md`). The file contains 128 zones (Gate D decisions approved by the
+user on 26 Dec 2026; W1 applied 27 Dec 2026):
+- **Malvan approximate box** (`mh_malvan_marine_sanctuary_approx`, `verified:false`): kept unchanged until an official
+  boundary file arrives.
+- **Goa 2022 no-fishing Areas A, B, C** (`ga_no_fishing_area_a_2022`, `..._b_2022`, `..._c_2022`, `verified:true`,
+  `restricted`): the 3 official 4-point polygons from Order `DF/ENF/FSHNG-ZNE-NOTI/2022` dated 12 Dec 2022, Gazette
+  Series I No. 37 dated 15 Dec 2022, pp. 1191-1192. Order prints degrees + decimal minutes (0.01'; datum not stated,
+  stored WGS-84 per README rule 4); straight lines between vertices; permanent/immediate, all fishing vessels including
+  anchoring; no season. Source: https://fisheries.goa.gov.in/wp-content/uploads/2026/02/No-fishing-Zone-dated-15-12-2022.pdf
+  (mirror https://www.goa.gov.in/wp-content/uploads/2024/08/No-fishing-Zone-dated-15-12-2022.pdf).
+- **Offshore platform designated areas** (124 derived 500 m geodesic circles, `moe_platform_500m_<row>_<slug>`,
+  `verified:false`, `restricted`): Gate D2 Option B approved by the user. S.O. 135(E) dated 13 Jan 2009 as amended by
+  S.O. 2565(E) dated 12 Jun 2025 (Table A, 172 WGS-84 points; 124 inside `REGION_BBOX`, 46 north of 19.5 N, 2 east
+  coast; row 86 seconds fixed as 19'', row 170 malformed and outside region) gives a legal designated distance of up to
+  500 m around each installation/structure/platform, not official polygons. Each circle is a derived 48-vertex geodesic
+  buffer around the official point (0.5 km radius, area 0.29% under the ideal circle), with `applies_to` disclosing the
+  derivation, the para 3 exceptions (cable/pipeline repair, installation services/inspection/transport, navigation
+  safety, saving life/property) and that the list may be incomplete because the 2009 original Table (1-247, Shore Datum
+  Everest 1830, OCR unusable) is not represented. Source: https://egazette.gov.in/WriteReadData/2025/263760.pdf.
+  Limitations: para 3 exceptions are not modelled as exemptions; the circle is a spherical geodesic buffer, not the
+  official surveyed boundary; a point on the boundary counts as inside (safe side).
+An unmatched geofence result must never be read as "all clear" - only as "no listed zone contains this point".
+
+Other sources checked on 7/26 Dec 2026 and NOT added (no usable official geometry; full table in `docs/agent_reports/T7.md`):
 - West coast monsoon fishing ban: 1 June to 31 July every year (61 days). The Centre bans fishing beyond 12 nautical miles
   (traditional non-motorised boats exempt) and the states ban mechanised/motorised boats inside 12 nm for the same period.
   Maharashtra has extended its own ban in some years, so dates must be entered per year with their order as the source.
+  No official 12 nm/EEZ geometry in hand, so no seasonal zone is added (dates documented only).
 - Malvan Marine Sanctuary (Sindhudurg): notified 13 Apr 1987, 29.122 km2 (core 3.182, buffer 25.94). The coordinates in the
-  1987 gazette schedule do not reproduce those areas, so an official boundary file is needed before it is used.
+  1987 gazette schedule do not reproduce those areas, so an official boundary file is still needed before it is used.
 
-T7 research (26 Dec 2026, Gate D pending - full candidate table in `docs/agent_reports/T7.md`; no zone added yet):
-- **Goa no-fishing Areas A, B, C** (official polygons, proposed for addition): Order `DF/ENF/FSHNG-ZNE-NOTI/2022` dated
+T7 research details (26 Dec 2026; candidate table in `docs/agent_reports/T7.md`):
+- **Goa no-fishing Areas A, B, C**: Order `DF/ENF/FSHNG-ZNE-NOTI/2022` dated
   12 Dec 2022, Official Gazette Series I No. 37 dated 15 Dec 2022 (pp. 1191-1192), made under s.4(1) of the Goa Marine
   Fishing Regulation Act, 1980 and superseding Order `ENF/FSH/15` dated 28-03-2002. Prohibits fishing by any means and by
   any fishing vessel including anchoring in Areas A/B/C (each a 4-point, 0.30' x 0.30' polygon marked by four buoys),
-  immediate effect, no expiry. Source: https://fisheries.goa.gov.in/wp-content/uploads/2026/02/No-fishing-Zone-dated-15-12-2022.pdf
+  immediate effect, no expiry. Added as verified zones (see above). Source:
+  https://fisheries.goa.gov.in/wp-content/uploads/2026/02/No-fishing-Zone-dated-15-12-2022.pdf
   (mirror https://www.goa.gov.in/wp-content/uploads/2024/08/No-fishing-Zone-dated-15-12-2022.pdf; listed on
   https://fisheries.goa.gov.in/state-enforcement/).
 - **2026 monsoon bans**: Centre (Dept of Fisheries) order dated 16 Mar 2026, File No. j-2103035/1/2026-Fy (E-27594), under
@@ -138,8 +161,9 @@ T7 research (26 Dec 2026, Gate D pending - full candidate table in `docs/agent_r
   and up to 500 m around it (para 3 exceptions for cable/pipeline repair, installation services/inspection/transport,
   navigation safety and saving life/property). Official geometry is point coordinates + the 500 m rule, not polygons;
   124 Table A points lie inside REGION_BBOX, 46 are north of 19.5 N and 2 are on the east coast (row 170 is malformed
-  in the gazette text). Not added under the no-approximation rule; a derived 500 m-circle layer flagged `verified:false`
-  would need explicit Gate D approval. Sources: https://urja.dghindia.gov.in/dgh/files/Gazette_2009.pdf and
+  in the gazette text). Under approved Gate D2 Option B these 124 points are added as derived 500 m geodesic circles
+  flagged `verified:false`, with the derivation, para 3 exceptions and incomplete-list caveat in `applies_to`
+  (see `data/geofences/README.md`). Sources: https://urja.dghindia.gov.in/dgh/files/Gazette_2009.pdf and
   https://egazette.gov.in/WriteReadData/2025/263760.pdf.
 - **Mumbai port limits**: notifications dated 28 May 1982, 26 Oct 2006 (GSR 672(E)/No. 5221) and 27 Apr 2017 (No. 1170)
   are cited in TAMP/ABMP orders, but no full port-limit coordinate table/polygon was located; legacy mumbaiport.gov.in PDF

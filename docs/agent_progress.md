@@ -14,15 +14,17 @@ prompt §S1.3; gates and approved decisions are recorded here and in
 | T3B risk engine | DONE | 185 tests, scenarios 13/13 (21 Dec 2026); `docs/agent_reports/T3B.md` | – |
 | F1 safety fixes | DONE | 197 tests, scenarios 13/13 (26 Dec 2026); `docs/agent_reports/F1.md` | – |
 | T6 bulletin | DONE | 211 tests, scenarios 13/13 (26 Dec 2026); `docs/agent_reports/T6.md` | SACHET reuse terms ask (non-blocking) |
-| T4 quality gate | IN PROGRESS | Engine + tool DONE, 305 tests (26 Dec 2026): `backend/app/quality_gate/` checks, `backend/app/tools/quality.py`, stub removed | Gate B: exact `backend/app/supervisor/orchestrator.py` diff shown 26 Dec 2026, awaiting approval before editing |
+| T4 quality gate | DONE | Gate B wiring applied 27 Dec 2026; 392 tests, scenarios 13/13; `docs/agent_reports/T4.md`, `docs/agent_reports/W1.md` | Gate B resolved |
 | T5 distance engine | DONE | 356 tests, scenarios 13/13 (26 Dec 2026); `docs/agent_reports/T5.md` | - |
-| T7 official geofence data | IN PROGRESS | Gate D research done 26 Dec 2026: candidate table in `docs/agent_reports/T7.md`; 3 Goa 2022 no-fishing polygons usable; other sources lack official geometry | Gate D (approve candidate table before adding zones); official Malvan boundary file |
+| T7 official geofence data | DONE | Gate D approved 26 Dec 2026; implemented in W1 27 Dec 2026: 128 zones (1 approximate Malvan + 3 official Goa + 124 derived platform 500 m circles) built from `data/geofences/sources/`; `scripts/build_zones.py --check` and `scripts/verify_zones.py` pass; 392 tests, scenarios 13/13; `docs/agent_reports/T7.md`, `docs/agent_reports/W1.md` | Official Malvan boundary still missing (non-blocking, stays `verified:false`) |
+| W1 Gate B + Gate D | DONE | 27 Dec 2026: 392 tests, scenarios 13/13, compose build backend exit 0, docs checks clean; `docs/agent_reports/W1.md` | W2/W3 input gates below |
+| W2 route engine | BLOCKED | Needs GEBCO netCDF subset downloaded by user into data/fixtures/gebco/ (lon 70.5-74.5, lat 14.5-19.5) | GEBCO file + attribution/version recording; approved draft/safe-depth inputs |
+| W2 `compute_route` tool | TODO | After engine | same |
+| W3 PFZ engine + `compute_pfz` | BLOCKED | Needs official INCOIS PFZ method/numbers with sources and user approval | Gate E |
+| W4 scenarios + docs | TODO | | after W2/W3 |
+| W5 freeze/demo prep | TODO | Demo date 12-13 Jan 2027 known; credentials/fixture refresh timing pending | user supplies credentials in own shell |
+| W6 PostGIS | TODO | Only after W1-W5; ask before dropping if short | cut candidate |
 | T8 closing PR | TODO | | |
-| P1 PFZ engine | TODO | | Gate E (official INCOIS methodology) |
-| P2 route engine | TODO | | Gate F (official land/depth data) |
-| P3 scenarios/docs | TODO | | |
-| P4 PostGIS | TODO | | start only after P1–P3 green; schedule ask |
-| P5 freeze | TODO | | ask demo date |
 
 ## Approved decisions (Gate A, 21 Dec 2026)
 
@@ -65,10 +67,11 @@ prompt §S1.3; gates and approved decisions are recorded here and in
 
 ## Open gates
 
-- **Gate B (T4):** Gate B approved in principle (26 Dec 2026); the exact
-  `backend/app/supervisor/orchestrator.py` diff was shown to the user on
-  26 Dec 2026 and awaits approval before editing that file. Developer A's
-  T4 files (quality gate engine + tool + tests + docs) are complete and green.
+- **Gate B (T4):** RESOLVED 26 Dec 2026; exact diff applied 27 Dec 2026 in W1
+  (`backend/app/supervisor/orchestrator.py`, tests in
+  `backend/tests/unit/supervisor/test_orchestrator_quality_gate.py`). Real
+  fixture response shows the low-confidence caveat
+  `uncertainty (warn): Low confidence in 2 of 5 evidence item(s): ...` (see W1 report).
 - **Gate C (T6):** RESOLVED for data (26 Dec 2026) - agent checked
   `mausam.imd.gov.in/mumbai/mcdata/fisherman.pdf` first (HTTP 200, but stale
   9 Sep 2026 PDF) and curated the current official RSMC New Delhi PDF (25 Dec
@@ -78,23 +81,21 @@ prompt §S1.3; gates and approved decisions are recorded here and in
   page has an empty copyright section and no explicit reuse licence, so the
   user was asked whether public-feed use with source links is acceptable for
   the demo or written permission is required.
-- **Gate D (T7):** candidate table delivered 26 Dec 2026 in
-  `docs/agent_reports/T7.md` (research only; `data/geofences/zones.geojson` unchanged). Only
-  the 3 Goa 2022 no-fishing polygons (Areas A/B/C) are proposed for addition
-  (`restricted`, `verified:true`). No official geometry exists in hand for the
-  2026 monsoon bans (Central/Maharashtra; no Goa 2026 order located), the
-  12 nm/EEZ line (baseline points only), Mumbai port limits (only the PLA
-  anchorage rectangle), NHO exercise/danger areas, or TSS. Platform 500 m
-  designated areas (S.O. 135(E) 2009 as amended by S.O. 2565(E) 2025) have
-  official point coordinates and a 500 m rule but no official polygon; the
-  124 in-region WGS-84 Table A points could only be added as derived 500 m
-  circles flagged `verified:false` if the user approves. Malvan official
-  boundary is still missing; the approximate box stays `verified:false`.
-- **Gate E (P1):** find and cite official INCOIS PFZ methodology/numbers;
-  stop before PFZ code.
-- **Gate F (P2):** official land/depth data (recommend GEBCO subset lon
-  70.5–74.5, lat 14.5–19.5), exact download steps/licence and approved safe
-  depth/vessel draft; stop before route code.
+- **Gate D (T7):** RESOLVED 26 Dec 2026 (D1 add 3 Goa 2022 polygons; D2 Option B
+  124 derived 500 m geodesic circles `verified:false`; D4 no PLA rectangle; D5
+  no monsoon zone without official geometry; Malvan box stays `verified:false`).
+  Implemented 27 Dec 2026 in W1: `data/geofences/sources/`,
+  `scripts/build_zones.py`, `scripts/verify_zones.py`, 128 zones in
+  `data/geofences/zones.geojson`, tests in
+  `backend/tests/unit/engines/test_official_zones.py`. Official Malvan boundary
+  still missing (asked again; non-blocking for demo).
+- **Gate E (W3 PFZ):** BLOCKED - need official INCOIS PFZ methodology/numbers
+  with sources and explicit approval before any PFZ code. No invented numbers.
+- **Gate F (W2 route):** BLOCKED - official land/depth data: user must download
+  the GEBCO netCDF subset (lon 70.5-74.5, lat 14.5-19.5; N 19.5, S 14.5, W 70.5,
+  E 74.5) from https://download.gebco.net into data/fixtures/gebco/ and record
+  version/attribution. Also need approved wave/wind penalties only from approved
+  risk YAML and no invented safe depth/draft/vessel draft; ask at W2 start.
 
 ## Notes
 
@@ -115,6 +116,11 @@ prompt §S1.3; gates and approved decisions are recorded here and in
   addition, pending Gate D); all other searched sources lack usable geometry
   (2026 monsoon bans, 12 nm/EEZ line, Mumbai port limits, NHO areas, TSS,
   Malvan official boundary).
+- W1 (27 Dec 2026) added 24 tests: 8 in
+  `backend/tests/unit/supervisor/test_orchestrator_quality_gate.py` and 16 in
+  `backend/tests/unit/engines/test_official_zones.py` (**392 total**); scenarios
+  13/13; compose build backend exit 0. Details in `docs/agent_reports/W1.md`.
+- Test history: T4 305 -> T5 356 -> W1 392.
 - The user's uncommitted edits (`.env.example`, `README.md`,
   `docs/demo_script.md`, and the 8010 parts of `docker-compose.yml` /
   `docs/api_guide.md`) are not committed by Developer A.
