@@ -20,7 +20,7 @@ prompt §S1.3; gates and approved decisions are recorded here and in
 | W1 Gate B + Gate D | DONE | 27 Dec 2026: 392 tests, scenarios 13/13, compose build backend exit 0, docs checks clean; `docs/agent_reports/W1.md` | W2/W3 input gates below |
 | W2 route engine | BLOCKED | Needs GEBCO netCDF subset downloaded by user into data/fixtures/gebco/ (lon 70.5-74.5, lat 14.5-19.5) | GEBCO file + attribution/version recording; approved draft/safe-depth inputs |
 | W2 `compute_route` tool | TODO | After engine | same |
-| W3 PFZ engine + `compute_pfz` | BLOCKED | Needs official INCOIS PFZ method/numbers with sources and user approval | Gate E |
+| W3 PFZ engine + `compute_pfz` | BLOCKED | Gate E research done 27 Dec 2026 (`docs/agent_reports/W3.md`): official INCOIS sources found, but no official 0..1 suitability score for ORCA inputs; awaiting user Option A (defer/cut) / Option B (approved proposed screening policy) / Option C (user supplies official method) | Gate E |
 | W4 scenarios + docs | TODO | | after W2/W3 |
 | W5 freeze/demo prep | TODO | Demo date 12-13 Jan 2027 known; credentials/fixture refresh timing pending | user supplies credentials in own shell |
 | W6 PostGIS | TODO | Only after W1-W5; ask before dropping if short | cut candidate |
@@ -89,8 +89,15 @@ prompt §S1.3; gates and approved decisions are recorded here and in
   `data/geofences/zones.geojson`, tests in
   `backend/tests/unit/engines/test_official_zones.py`. Official Malvan boundary
   still missing (asked again; non-blocking for demo).
-- **Gate E (W3 PFZ):** BLOCKED - need official INCOIS PFZ methodology/numbers
-  with sources and explicit approval before any PFZ code. No invented numbers.
+- **Gate E (W3 PFZ):** BLOCKED - research done 27 Dec 2026 in
+  `docs/agent_reports/W3.md`. Official INCOIS sources found (INCOIS PFZ page;
+  ESSO-INCOIS-ASG-TR-02(2017): 0.3 degC SST in 3x3 / 0.5 mg/m3 chl in 5x5;
+  MOSDAC advanced method: fronts + eddy 400 km/5 cm, rank Low/Medium/High with
+  chl > 0.3 mg/m3, Ekman persistence 40 deg; Jishad et al. 2019), but no
+  official numeric 0..1 score or confidence for ORCA's coarse model SST/chl.
+  Awaiting user: Option A defer/cut W3; Option B approve a clearly proposed
+  ORCA screening index (exact formula and thresholds in the report); or Option
+  C supply an official method. No PFZ code written before approval.
 - **Gate F (W2 route):** BLOCKED - official land/depth data: user must download
   the GEBCO netCDF subset (lon 70.5-74.5, lat 14.5-19.5; N 19.5, S 14.5, W 70.5,
   E 74.5) from https://download.gebco.net into data/fixtures/gebco/ and record
