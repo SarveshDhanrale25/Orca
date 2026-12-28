@@ -72,14 +72,15 @@ def test_weather_outside_area_is_insufficient(data_dir):
     assert out["status"] == "insufficient_data" and contract_errors("WeatherHazardsOutput", out) == []
 
 
-@pytest.mark.parametrize("name,def_name,kw", [
-    # compute_risk, compute_pfz and run_quality_gate are no longer stubs: their real
-    # behaviour is covered by tests/unit/tools/test_risk_tool.py, test_pfz_tool.py
-    # and test_quality_tool.py (plus their engine tests).
-    ("compute_route", "RouteOutput", dict(start={"lat": 18.9, "lon": 72.8}, end={"lat": 15.5, "lon": 73.8}, time=WHEN))])
-def test_remaining_stub_is_valid_and_says_not_implemented(name, def_name, kw):
-    out = getattr(tools, name)(**kw)
-    assert contract_errors(def_name, out) == [] and out["status"] == "error" and out["function"] == name
+def test_route_tool_is_real_and_contract_valid_without_data(data_dir):
+    # compute_route is no longer a stub (W2, Gate F): its full behaviour is covered by
+    # test_route_tool.py and test_route_astar.py. With no GEBCO grid it must return
+    # an honest contract-valid insufficient_data envelope, not a stub error.
+    out = tools.compute_route(start={"lat": 18.9, "lon": 72.8},
+                              end={"lat": 15.5, "lon": 73.8}, time=WHEN)
+    assert contract_errors("RouteOutput", out) == []
+    assert out["function"] == "compute_route"
+    assert out["status"] == "insufficient_data" and out["path"] is None
 
 
 def test_all_names_b_registers_exist():

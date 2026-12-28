@@ -6,6 +6,11 @@ from dataclasses import dataclass
 # Mumbai -> Goa working region: (min_lon, min_lat, max_lon, max_lat)
 REGION_BBOX = (70.5, 14.5, 74.5, 19.5)
 
+# Frozen GEBCO_2026 subset for REGION_BBOX. Source: CEDA THREDDS NCSS subset of the
+# official BODC/GEBCO GEBCO_2026 Grid (DOI 10.5285/4f68d5c7-45eb-f999-e063-7086abc036fa).
+# The exact file hash, version and attribution are recorded beside the NetCDF.
+GEBCO_FIXTURE_FILE = "GEBCO_2026_n19.5_s14.5_w70.5_e74.5.nc"
+
 SOURCES = {
     "copernicus_marine": {
         "name": "Copernicus Marine Service (CMEMS)",
@@ -24,6 +29,13 @@ SOURCES = {
     "geofence_registry": {
         "name": "ORCA geofence registry (curated official zones)",
         "license": "Each zone keeps its own official source (see source_url); boundaries marked unverified are approximate.",
+    },
+    "gebco": {
+        "name": "GEBCO 2026 Grid (General Bathymetric Chart of the Oceans, Nippon Foundation-GEBCO Seabed 2030 Project)",
+        "license": ("Public domain; use indicates acceptance of the GEBCO conditions of use and disclaimer "
+                    "(https://www.gebco.net/). GEBCO warns the grid must not be used for navigation or any "
+                    "purpose relating to safety at sea."),
+        "url": "https://www.gebco.net/",
     },
     "open_meteo": {
         "name": "Open-Meteo",

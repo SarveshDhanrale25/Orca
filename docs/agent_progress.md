@@ -18,8 +18,8 @@ prompt §S1.3; gates and approved decisions are recorded here and in
 | T5 distance engine | DONE | 356 tests, scenarios 13/13 (26 Dec 2026); `docs/agent_reports/T5.md` | - |
 | T7 official geofence data | DONE | Gate D approved 26 Dec 2026; implemented in W1 27 Dec 2026: 128 zones (1 approximate Malvan + 3 official Goa + 124 derived platform 500 m circles) built from `data/geofences/sources/`; `scripts/build_zones.py --check` and `scripts/verify_zones.py` pass; 392 tests, scenarios 13/13; `docs/agent_reports/T7.md`, `docs/agent_reports/W1.md` | Official Malvan boundary still missing (non-blocking, stays `verified:false`) |
 | W1 Gate B + Gate D | DONE | 27 Dec 2026: 392 tests, scenarios 13/13, compose build backend exit 0, docs checks clean; `docs/agent_reports/W1.md` | W2/W3 input gates below |
-| W2 route engine | BLOCKED | 28 Dec 2026 decisions approved (land >=0 m, PROPOSED cost formula, start/end blocked = insufficient_data, draft disclaimer); no GEBCO netCDF in data/fixtures/gebco/ yet | GEBCO file + attribution/version recording |
-| W2 `compute_route` tool | TODO | After engine | same |
+| W2 route engine | DONE | 28 Dec 2026 Gate F implemented: pure A* in `backend/app/engines/route_astar.py`, GEBCO_2026 fixture 15 arc-sec subset + metadata in `data/fixtures/gebco/`, 64 new tests (477 total), scenarios 13/13; `docs/agent_reports/W2.md` | City gazetteer points are land (see W2 report); B-side visible reason/limitations diff awaiting approval |
+| W2 `compute_route` tool | DONE | 28 Dec 2026 real tool in `backend/app/tools/route.py`; old stub removed; real Mumbai-Ratnagiri-Goa offshore routes under 3 s with 0 land/zone crossings; `docs/agent_reports/W2.md` | same |
 | W3 PFZ "not available" + `compute_pfz` | DONE | 28 Dec 2026 Option A implemented: `backend/app/tools/pfz.py`, 22 tests in `backend/tests/unit/tools/test_pfz_tool.py`, contract + chat tests green, scenarios 13/13; `docs/agent_reports/W3.md` | B-side visible reason/URL diff proposed, awaiting approval |
 | W4 scenarios + docs | TODO | | after W2/W3 |
 | W5 freeze/demo prep | TODO | Demo date 12-13 Jan 2027 known; credentials/fixture refresh timing pending | user supplies credentials in own shell |
@@ -95,16 +95,21 @@ prompt §S1.3; gates and approved decisions are recorded here and in
   (`backend/app/tools/pfz.py`, `backend/tests/unit/tools/test_pfz_tool.py`,
   details in `docs/agent_reports/W3.md`). B-side visible reason/URL display
   diff proposed, not edited (B's files).
-- **Gate F (W2 route):** APPROVED 28 Dec 2026 in the W2-W6 prompt: block land
-  where GEBCO elevation >= 0 m, no invented safe depth/draft, every route says
-  "Not checked against vessel draft, reefs or official nautical charts.";
-  PROPOSED cost = base distance_km, wave_penalty = distance_km * wave_points/100,
-  wind points into hazard_penalty the same way, current_penalty = 0, points only
-  from approved risk YAML; missing wave/wind = no penalty + `partial` +
-  disclosed; land and active zones excluded; start/end blocked =
-  `insufficient_data`. Still BLOCKED on the GEBCO netCDF file in
-  data/fixtures/gebco/ (subset N 19.5, S 14.5, W 70.5, E 74.5 from
-  https://download.gebco.net); validate/record version and attribution.
+- **Gate F (W2 route):** APPROVED 28 Dec 2026 and IMPLEMENTED 28 Dec 2026
+  (`docs/agent_reports/W2.md`): block land where GEBCO elevation >= 0 m, no
+  invented safe depth/draft, every route says "Not checked against vessel
+  draft, reefs or official nautical charts."; PROPOSED cost = base
+  distance_km, wave_penalty = distance_km * wave_points/100, wind points into
+  hazard_penalty the same way, current_penalty = 0, points only from approved
+  risk YAML; missing wave/wind = no penalty + `partial` + disclosed; land and
+  active zones excluded; start/end blocked = `insufficient_data`. GEBCO_2026
+  15 arc-sec subset (N 19.5, S 14.5, W 70.5, E 74.5) fetched from CEDA/GEBCO
+  THREDDS on 28 Dec 2026 with DOI, sha256, attribution and navigation warning
+  recorded in `data/fixtures/gebco/GEBCO_2026_n19.5_s14.5_w70.5_e74.5.metadata.json`.
+  Remaining non-blocking asks: city gazetteer coordinates (Mumbai, Ratnagiri)
+  are land in GEBCO so they honestly return `insufficient_data`; decide
+  offshore/harbour points if a drawn route is expected, and confirm the edge
+  hazard convention (conservative max of endpoint points used).
 
 ## Notes
 
@@ -132,7 +137,12 @@ prompt §S1.3; gates and approved decisions are recorded here and in
 - W3 (28 Dec 2026) added 22 tests in
   `backend/tests/unit/tools/test_pfz_tool.py` and removed 1 old `compute_pfz`
   stub case (**413 total**); scenarios 13/13; see `docs/agent_reports/W3.md`.
-- Test history: T4 305 -> T5 356 -> W1 392 -> W3 413.
+- W2 (28 Dec 2026) added 64 tests: 28 in
+  `backend/tests/unit/engines/test_route_astar.py` and 36 in
+  `backend/tests/unit/tools/test_route_tool.py`, replacing the last route stub
+  case in `backend/tests/unit/tools/test_tools_contract.py` (**477 total**); scenarios 13/13; compose
+  config/build backend exit 0; see `docs/agent_reports/W2.md`.
+- Test history: T4 305 -> T5 356 -> W1 392 -> W3 413 -> W2 477.
 - The user's uncommitted edits (`.env.example`, `README.md`,
   `docs/demo_script.md`, and the 8010 parts of `docker-compose.yml` /
   `docs/api_guide.md`) are not committed by Developer A.

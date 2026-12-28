@@ -10,7 +10,7 @@ from functools import wraps
 from app.config import settings
 
 log = logging.getLogger("orca.cache")
-_DATA_FILES = ("copernicus", "open_meteo", "warnings", "geofences")
+_DATA_FILES = ("copernicus", "open_meteo", "warnings", "geofences", "gebco")
 
 
 def data_version() -> str:
