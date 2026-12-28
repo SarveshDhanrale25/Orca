@@ -4,14 +4,17 @@
 travels from the browser to a grounded answer, which component owns each step,
 which contracts hold the pieces together, and why the safety rules exist.
 It is written for the jury and for the next developer; every claim below was
-checked against the code on branch `mem_a` (20 Dec 2026).
+checked against the code on branch `mem_a` (28 Dec 2026, W4).
 
 **Scope.** ORCA answers natural-language questions about marine conditions,
 weather hazards, risk, Potential Fishing Zones (PFZ) and routes along the
-Maharashtra-Goa coast (demo region: Mumbai to Goa). Part 1 of the project covers
-the data layer, risk, quality gate, distance and official data intake. PFZ,
-routing and PostGIS are Part 2 and are named as planned work, not as shipped
-features.
+Maharashtra-Goa coast (demo region: Mumbai to Goa). Part 1 covers the data
+layer, official data intake, risk, quality gate, distance, geofences and a
+Gate F route engine. Under Gate E Option A (28 Dec 2026) `compute_pfz` returns
+an honest `insufficient_data` envelope pointing to the official INCOIS PFZ
+advisories instead of inventing a suitability index. PostGIS is an optional
+W6 extension only after code freeze and explicit user approval; it is not part
+of the frozen Part 1 build.
 
 ---
 
@@ -99,16 +102,16 @@ used.
 | `backend/app/llm` | B | Groq client, tool registry (argument names are a contract), versioned prompts. |
 | `backend/app/i18n` | B | English/Hindi/Marathi templates and optional speech adapter. |
 | `backend/app/tools` | A | Public facade: `get_ocean_conditions`, `get_weather_hazards`, `compute_risk`, `compute_pfz`, `check_geofence`, `check_route_geofence`, `compute_route`, `run_quality_gate`. |
-| `backend/app/connectors` | A | One file per source; Copernicus NetCDF, Open-Meteo grid, SACHET CAP warnings. |
+| `backend/app/connectors` | A | One file per source; Copernicus NetCDF, Open-Meteo grid, SACHET CAP warnings, GEBCO land/water grid. |
 | `backend/app/processing` | A | UTC -> IST and unit normalisation, nearest ocean cell, NetCDF reading. |
-| `backend/app/engines` | A | Deterministic, side-effect-free engines (geofence, risk and distance today; PFZ/route in Part 2). |
+| `backend/app/engines` | A | Deterministic, side-effect-free engines: geofence, risk, distance and route A* (`backend/app/engines/route_astar.py`); `backend/app/engines/pfz_engine.py` is a docstring only because Gate E Option A has no scoring method. |
 | `backend/app/engines/rules` | A | YAML thresholds and warning precedence, each value with a source. |
 | `backend/app/quality_gate` | A | Freshness, coverage, provenance and conflict checks over evidence. |
 | `backend/app/catalog/source_registry.py` | A | One list of sources, datasets, licences and region bounds. |
 | `backend/app/cache.py` | A | Optional Redis cache for tool results; a Redis outage never breaks a question. |
 | `backend/app/config.py` | A+B | Settings: data mode, demo clock, snapping, freshness, warnings, Redis, Groq. |
 | `contracts/schemas` | A+B | JSON schemas for the request, intent, evidence, engine I/O and final response. |
-| `data/fixtures` | A | Frozen Copernicus/Open-Meteo/warning snapshot for offline demos and tests. |
+| `data/fixtures` | A | Frozen Copernicus/Open-Meteo/warning snapshot plus the official GEBCO_2026 land/water subset (`data/fixtures/gebco/`) for offline demos and tests. |
 | `data/geofences` | A | Curated official zones, official source coordinates in `sources/`, build/verify rules. |
 | `scripts/build_zones.py` | A | Build `data/geofences/zones.geojson` deterministically from `data/geofences/sources/` (`--check` compares). |
 | `scripts/verify_zones.py` | A | Validate zones against official sources: shapes, ids, `verified:false` allowlist, region, radius, area. |
@@ -116,10 +119,10 @@ used.
 | `data/raw` | A | Raw downloads and probes (git-ignored). |
 | `scripts/refresh_data.py` | A | Prefetch Copernicus, Open-Meteo and warnings; atomic file replace. |
 | `scripts/run_scenarios.py` | A+B | Run `evaluation/scenarios.yaml` against real tools and report pass/fail. |
-| `evaluation/scenarios.yaml` | A+B | Shared regression cases (conditions, risk, PFZ, route, languages, traps). |
+| `evaluation/scenarios.yaml` | A+B | Shared regression cases (conditions, risk, warnings, geofence, PFZ, route, languages, traps); direct tool cases cover geofence checks the fixed chat intents do not expose yet. |
 | `docker-compose.yml` | A+B | backend, redis, refresh-data, refresh-warnings, manual refresh, frontend. |
-| `backend/tests` | A+B | Unit and integration tests (113 at the Part-1 baseline; 185 after T3B). |
-| `docs` | A+B | Architecture, data sources, agent design, API guide, demo script. |
+| `backend/tests` | A+B | Unit and integration tests (477 after W2; W4 adds scenario-runner tests, exact count in `docs/agent_progress.md`). |
+| `docs` | A+B | Architecture, data sources, references, agent design, API guide, demo script, release checklist, task reports. |
 
 ---
 
@@ -284,6 +287,24 @@ than 7 days are dropped.
 files' modification times, so a refresh invalidates old answers immediately. If
 Redis is down, tools run normally and the cache is skipped for 60 s.
 
+**Route data (W2, Gate F approved 28 Dec 2026).** `compute_route` reads the
+static GEBCO_2026 15 arc-second subset in `data/fixtures/gebco/` (checked in
+`data/processed/gebco/` first), the active geofence zones, Copernicus waves
+and Open-Meteo wind resampled onto the GEBCO grid, and SACHET/curated official
+warnings. GEBCO is used only as a land/water mask: elevation >= 0 m (including
+exact 0 and non-finite) is blocked. The grid's own warning says it must not be
+used for navigation or any purpose relating to safety at sea, and every route
+also says "Not checked against vessel draft, reefs or official nautical
+charts." There is no scheduled GEBCO refresh job; see `docs/data_sources.md`
+and `docs/agent_reports/W2.md`.
+
+**PFZ data (W3, Gate E Option A approved 28 Dec 2026).** `compute_pfz` never
+invents a suitability score or cell. Valid requests return `status:
+insufficient_data` with an empty FeatureCollection, a plain reason that no
+official method applies to the available data, and the official INCOIS
+advisory URL `https://incois.gov.in/MarineFisheries/PfzAdvisory`. Invalid
+input returns `status: error`. Research is kept in `docs/agent_reports/W3.md`.
+
 ---
 
 ## 7. Quality and safety mechanisms
@@ -318,6 +339,22 @@ Redis is down, tools run normally and the cache is skipped for 60 s.
   polygons, and 124 derived 500 m geodesic circles (`verified:false`) around
   the in-region WGS-84 offshore platform points of S.O. 2565(E) 2025 Table A
   (Gate D decisions; see `data/geofences/README.md`).
+- **Route policy (Gate F, W2):** 8-connected deterministic A* with straight-line
+  great-circle km heuristic (admissible because every edge costs at least its
+  distance). PROPOSED cost = `distance_km` base + `distance_km * wave_points/100`
+  wave penalty + wind points into `hazard_penalty` the same way; `current_penalty`
+  is 0 because no official current threshold was adopted. Points come only from
+  `backend/app/engines/rules/risk_thresholds.yaml`. Missing wave/wind values are
+  never guessed or penalised and set `status: partial` with disclosure. Active
+  land/zone checks include the exact endpoints, conservative buffered zones and
+  a final re-check of every returned segment against GEBCO land rectangles and
+  original zone geometries. Start/end on land or in an active zone, or an
+  unreachable route, returns `insufficient_data` with no path. Severe wave/wind
+  path cells or an active official warning for the area are stated first in
+  `reason` and `limitations`.
+- **PFZ policy (Gate E Option A, W3):** no scoring engine; valid requests return
+  `insufficient_data`, no cells, low confidence and the official INCOIS link.
+  An empty PFZ layer is explicitly not a statement that there are no fish.
 - **Determinism:** engines are pure functions; no randomness and no clock inside
   an engine. Time is passed in.
 
@@ -379,7 +416,9 @@ so `docker-compose.yml` disables the inherited healthcheck for them.
 | 27 Dec 2026 | W1/Gate B: orchestrator collects unique evidence (first occurrence per `evidence_id`), calls `run_quality_gate` once in `build_response` (not for `insufficient`), appends gate limitations to caveats, and fails safe if the gate call errors | Approved Gate B decision; one gate call covers `/query` and SSE, and the quality result must be visible to the user without being able to break an answer. | Calling the gate per tool; silently dropping gate warnings; skipping the gate on tool errors. |
 | 27 Dec 2026 | W1/Gate D: `data/geofences/zones.geojson` is built by `scripts/build_zones.py` from official coordinates in `data/geofences/sources/` and verified by `scripts/verify_zones.py`; add the 3 Goa 2022 no-fishing polygons (`restricted`, `verified:true`) | Gate D1 approval; official order prints exact vertices and the zone is permanent with no season. | Digitizing by eye; adding a season not stated in the order. |
 | 27 Dec 2026 | W1/Gate D2 (Option B): add 124 derived 500 m geodesic circles (`verified:false`, `restricted`) around the in-region WGS-84 Table A points of S.O. 2565(E) 2025; `applies_to` discloses derivation, para 3 exceptions and incomplete list; Malvan stays approximate; no PLA rectangle, no monsoon zone without official geometry | Gate D2 approval; the gazette gives coordinates plus a 500 m legal designated distance, not polygons, and the 2009 Everest-1830 table is unusable, so the list is incomplete. | Leaving platforms out entirely; inventing official polygons or para 3 exemptions; digitizing port or monsoon boundaries without geometry. |
-| Part 2 | PostGIS planned for audit/alert history/zones | Spatial history and zone queries belong in a database, not JSON files. | Adding a database in Part 1 (scope and schedule risk). |
+| 28 Dec 2026 | W3/Gate E Option A: no PFZ scoring engine; return contract-valid `insufficient_data` with empty cells, plain reason and official INCOIS advisory URL | INCOIS publishes no official numeric suitability method for ORCA's coarse model SST/chlorophyll inputs; inventing an index would break the official-data-only rule. | Inventing a 0..1 index or thresholds from research papers; silently returning an empty layer that could be read as "no fish". |
+| 28 Dec 2026 | W2/Gate F: block GEBCO elevation >= 0 m, no invented draft/depth; PROPOSED cost from approved risk YAML only with `current_penalty = 0`; missing wave/wind = no penalty + `partial`; active zones excluded; 8-connected A* with straight-line km heuristic; exact start/end and final segment re-checks; severe cells or active official warnings first in `reason`/`limitations` | Approved Gate F policy: a penalty alone must never make a dangerous route look safe, and the land mask must be official. | Letting a low cost hide severe cells or warnings; guessing a safe depth or draft; inventing a current threshold; smoothing over land/zones without re-checking. |
+| Post-freeze (W6, optional) | PostGIS may be considered for audit/alert history/zones only after freeze and explicit user approval | Spatial history and zone queries could use a database later. | Adding a database in the frozen Part 1 build or without approval (scope and schedule risk). |
 
 ---
 
@@ -412,8 +451,26 @@ so `docker-compose.yml` disables the inherited healthcheck for them.
   (26 Dec 2026) the planner includes it for risk, PFZ and route too, so active
   official warnings appear first. Tool results embedded in `risk`/`pfz`/`route`
   are still passed through unchanged.
-- **PFZ, routing and PostGIS are Part 2.** `backend/app/engines/pfz_engine.py`
-  and `backend/app/engines/route_astar.py` are placeholders.
+- **PFZ is an honest "not available", not a map of fish.** Since W3 (28 Dec
+  2026) `compute_pfz` returns `status: insufficient_data`, an empty cell set and
+  the official INCOIS PFZ advisory URL under Gate E Option A. No official
+  numeric method applies to ORCA's coarse model inputs; no index is invented.
+- **Routing is a PROPOSED route-cost model and a land/zone avoidance tool, not
+  a navigation product.** The W2 A* runs on the GEBCO_2026 15 arc-second
+  (about 460 m) subset with no smoothing. The land mask can miss narrow
+  coastal features; GEBCO explicitly warns against navigation use, and every
+  route says it is not checked against vessel draft, reefs or official nautical
+  charts. City gazetteer coordinates such as Mumbai and Ratnagiri are on land in
+  GEBCO, so chat routes starting/ending there honestly return `insufficient_data`
+  unless approved offshore/harbour coordinates are used. Wave/wind penalties
+  use the PROPOSED risk bands and nearest valid grid values (missing data makes
+  the route `partial`); route warnings are matched by place-name text at the
+  start point only, not by mapped warning polygons. The edge hazard convention is
+  the conservative maximum of the two endpoint cell points (open ask to confirm
+  the edge convention). See `docs/agent_reports/W2.md`.
+- **PostGIS is not in Part 1.** It is the optional W6 candidate only after code
+  freeze and explicit user approval; the frozen build uses JSON files and in-memory
+  state.
 - **IMD fishermen bulletin is a frozen, manually curated copy.** `data/fixtures/warnings/curated.json`
   holds the 25 Dec 2026 RSMC New Delhi bulletin (valid 25-29 Dec 2026) because the Mausam Mumbai
   endpoint still served the 9 Sep 2026 PDF on 26 Dec 2026. It is `is_fixture: true` with confidence

@@ -1,12 +1,14 @@
 # Data sources (Developer A)
 
-Last verified: 5 Dec 2026 (official warnings/bulletin re-checked 26 Dec 2026). Region: Mumbai to Goa, lon 70.5-74.5, lat 14.5-19.5 (`backend/app/catalog/source_registry.py`).
+Last verified: 28 Dec 2026 (GEBCO_2026 added 28 Dec 2026; Copernicus/Open-Meteo dataset IDs verified 5 Dec 2026; official warnings/bulletin re-checked 26 Dec 2026; W3/W4 updates 28 Dec 2026). Region: Mumbai to Goa, lon 70.5-74.5, lat 14.5-19.5 (`backend/app/catalog/source_registry.py`).
 All times in ORCA are IST (`+05:30`). Providers publish UTC; `backend/app/processing/normaliser.py` converts once.
 
 ## How data reaches the app
 `scripts/refresh_data.py` downloads the region into `data/processed/` (live cache, git-ignored). Tools read from disk,
 never from the internet (a Copernicus call takes about 6 s). If no cache exists, `data/fixtures/` (a frozen copy of the
 same format) is used and every evidence object says `is_fixture: true`. `DATA_MODE=auto|live|fixtures` controls this.
+The GEBCO_2026 land/water grid is a static committed fixture in `data/fixtures/gebco/` (no scheduled refresh job); the
+connector checks `data/processed/gebco/` first, then `data/fixtures/gebco/`.
 
 ## Sources in use
 | Source | What we take | Dataset (verified 5 Dec) | Step / resolution | Licence |
@@ -15,6 +17,7 @@ same format) is used and every evidence object says `is_fixture: true`. `DATA_MO
 | Copernicus Marine | currents, temperature (0.49 m) | `cmems_mod_glo_phy_anfc_0.083deg_PT1H-m` | 1 h, ~9 km | free, credit CMEMS |
 | Copernicus Marine | chlorophyll | `cmems_mod_glo_bgc-pft_anfc_0.25deg_P1D-m` | daily mean, ~28 km | free, credit CMEMS |
 | Open-Meteo | wind, gusts, rain, visibility | forecast API, 0.25 deg grid of points | 1 h | CC BY 4.0, **non-commercial only** |
+| GEBCO_2026 Grid (Nippon Foundation-GEBCO Seabed 2030 Project) | land/water mask only (`elevation` < 0 m is water) | `GEBCO_2026` CEDA THREDDS subset, DOI `10.5285/4f68d5c7-45eb-f999-e063-7086abc036fa` | 15 arc-sec (~460 m); committed subset N 19.5, S 14.5, W 70.5, E 74.5 | public domain; **not for navigation/safety at sea** (grid warning) |
 
 **Open-Meteo credit:** the UI must show "Weather data by Open-Meteo.com" with a link wherever its values appear.
 Free limit: fewer than 10,000 calls per day. One refresh uses 357 points.
@@ -41,6 +44,37 @@ Free limit: fewer than 10,000 calls per day. One refresh uses 357 points.
 - Confidence is `medium` at best (model forecasts). It drops to `low` when snapped, stale, or the time is a quarter step off.
 - Freshness: cache up to 12 h = fresh, up to 36 h = aging, older = stale. Fixtures are `unknown` on purpose.
 - A missing value is `null`, never a guess.
+
+## Route data use (W2, Gate F approved 28 Dec 2026)
+`compute_route` uses Copernicus waves (`VHM0`) and Open-Meteo wind (`wind_speed_10m`) resampled onto the GEBCO grid
+(nearest valid ocean cell for waves within the normal snap rule; nearest Open-Meteo point within 30 km for wind), the
+GEBCO_2026 land mask, active geofence zones (see below) and official warnings (place-name text match). Cost penalties
+use ONLY the approved risk YAML bands (`backend/app/engines/rules/risk_thresholds.yaml`):
+`wave_penalty = distance_km * wave_points/100`, wind points into `hazard_penalty` the same way, `current_penalty = 0`.
+Missing wave or wind values are never guessed or penalised and make the tool `status: partial`. Current speed is not
+used in route cost because no official current threshold was adopted. The route is a PROPOSED route-cost model, not a
+safety guarantee; every route carries "Not checked against vessel draft, reefs or official nautical charts."
+
+### GEBCO_2026 land/water grid (added 28 Dec 2026)
+- **Source:** official GEBCO_2026 Grid (ice surface elevation version), DOI `10.5285/4f68d5c7-45eb-f999-e063-7086abc036fa`,
+  downloaded on 28 Dec 2026 from the CEDA THREDDS NCSS subset service for N 19.5, S 14.5, W 70.5, E 74.5 (exact URL,
+  sha256, version `GEBCO_2026 (date_created 2026-04-17)`, attribution and licence are in
+  `data/fixtures/gebco/GEBCO_2026_n19.5_s14.5_w70.5_e74.5.metadata.json`).
+- **File:** `data/fixtures/gebco/GEBCO_2026_n19.5_s14.5_w70.5_e74.5.nc`, 2,353,590 bytes, sha256
+  `5dc9f9c8b3dc617435b2c0c82efe9e35406b039148e9a26508de48d2b39efa52`; 1201 lat x 961 lon x 15 arc-sec (`elevation`
+  int16, -3527..1436 m).
+- **Use and limit:** Gate F blocks any cell where elevation >= 0 m (exact 0 and NaN/non-finite blocked). This is only a
+  land/water mask; it is not a coastline survey, depth model or draft check. The grid's own warning says it should not be
+  used for navigation or any purpose relating to safety at sea; ORCA copies that warning into route limitations and
+  evidence. City gazetteer points (e.g. Mumbai, Ratnagiri) are on land in GEBCO and honestly return
+  `insufficient_data`; route tests use verified offshore sea points.
+
+## PFZ data use (W3, Gate E Option A approved 28 Dec 2026)
+`compute_pfz` does not read SST/chlorophyll or produce cells: INCOIS publishes no official numeric suitability method
+for ORCA's coarse inputs, and Gate E chose Option A (no invented index). Every valid request returns
+`status: insufficient_data` with an empty FeatureCollection and points to the official INCOIS PFZ advisory page
+(`https://incois.gov.in/MarineFisheries/PfzAdvisory`). Research sources are in `docs/agent_reports/W3.md` and
+`docs/references.md`.
 
 ## Official warnings
 

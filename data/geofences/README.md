@@ -50,6 +50,17 @@ Source files: `data/geofences/sources/ga_no_fishing_2022.json`, `data/geofences/
 out-of-region/malformed rows with notes), `data/geofences/sources/mh_malvan_marine_sanctuary_approx.json`.
 Full per-zone table and gate evidence: `docs/agent_reports/W1.md`; research: `docs/agent_reports/T7.md`.
 
+## Route use (W2)
+- `compute_route` (`backend/app/tools/route.py`, pure engine `backend/app/engines/route_astar.py`) loads this file and
+  filters zones with `split_by_time` at the requested IST time. No zones currently have a `season`; if seasonal zones
+  are added later they are judged against the requested date.
+- Every active zone is excluded for all vessel classes, regardless of `applies_to`; `verified: false` zones
+  (approximate Malvan box and derived platform circles) are also excluded, and their count is disclosed in the route
+  limitations. A point on a zone edge counts as inside.
+- An empty or missing `data/geofences/zones.geojson` makes the route `insufficient_data`; it is never treated as clear water.
+- The final path is re-checked against the original active zone geometries, including every segment between cells
+  (`backend/tests/unit/tools/test_route_tool.py` asserts zero zone crossings on the real Mumbai-Ratnagiri-Goa offshore runs).
+
 Not covered yet (no official geometry in hand, recorded in `docs/agent_reports/T7.md`):
 - 2026 monsoon-ban sea areas (Central/Maharashtra/Goa) - no official 12 nm/EEZ line geometry; dates are documented only.
 - 12 nm territorial sea / EEZ boundary - baseline points only, no line/polygon dataset.

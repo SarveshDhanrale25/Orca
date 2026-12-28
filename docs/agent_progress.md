@@ -21,7 +21,7 @@ prompt §S1.3; gates and approved decisions are recorded here and in
 | W2 route engine | DONE | 28 Dec 2026 Gate F implemented: pure A* in `backend/app/engines/route_astar.py`, GEBCO_2026 fixture 15 arc-sec subset + metadata in `data/fixtures/gebco/`, 64 new tests (477 total), scenarios 13/13; `docs/agent_reports/W2.md` | City gazetteer points are land (see W2 report); B-side visible reason/limitations diff awaiting approval |
 | W2 `compute_route` tool | DONE | 28 Dec 2026 real tool in `backend/app/tools/route.py`; old stub removed; real Mumbai-Ratnagiri-Goa offshore routes under 3 s with 0 land/zone crossings; `docs/agent_reports/W2.md` | same |
 | W3 PFZ "not available" + `compute_pfz` | DONE | 28 Dec 2026 Option A implemented: `backend/app/tools/pfz.py`, 22 tests in `backend/tests/unit/tools/test_pfz_tool.py`, contract + chat tests green, scenarios 13/13; `docs/agent_reports/W3.md` | B-side visible reason/URL diff proposed, awaiting approval |
-| W4 scenarios + docs | TODO | | after W2/W3 |
+| W4 scenarios + docs | DONE | 28 Dec 2026: 481 tests (+4 runner tests), scenarios 18/18 (+5 cases), docs/references.md filled, architecture/data_sources/geofence README updated, docs checks exit 0; `docs/agent_reports/W4.md` | User's five uncommitted files untouched, proposed diffs in W4 report |
 | W5 freeze/demo prep | TODO | Demo date 12-13 Jan 2027 known; credentials/fixture refresh timing pending | user supplies credentials in own shell |
 | W6 PostGIS | TODO | Only after W1-W5; ask before dropping if short | cut candidate |
 | T8 closing PR | TODO | | |
@@ -110,6 +110,12 @@ prompt §S1.3; gates and approved decisions are recorded here and in
   are land in GEBCO so they honestly return `insufficient_data`; decide
   offshore/harbour points if a drawn route is expected, and confirm the edge
   hazard convention (conservative max of endpoint points used).
+- **W4 follow-ups (non-blocking):** B-side visible chat/UI display for the
+  `check_geofence` result and for PFZ/route `reason`/limitations remains a
+  proposed B-side change awaiting approval. Exact proposed diffs for the
+  user's five uncommitted files (`.env.example`, `README.md`,
+  `docker-compose.yml`, `docs/api_guide.md`, `docs/demo_script.md`) are in
+  `docs/agent_reports/W4.md`; those files were not overwritten by A.
 
 ## Notes
 
@@ -142,7 +148,12 @@ prompt §S1.3; gates and approved decisions are recorded here and in
   `backend/tests/unit/tools/test_route_tool.py`, replacing the last route stub
   case in `backend/tests/unit/tools/test_tools_contract.py` (**477 total**); scenarios 13/13; compose
   config/build backend exit 0; see `docs/agent_reports/W2.md`.
-- Test history: T4 305 -> T5 356 -> W1 392 -> W3 413 -> W2 477.
+- W4 (28 Dec 2026) added 4 tests in
+  `backend/tests/unit/test_scenarios_runner.py` (**481 total**); scenarios
+  extended from 13 to 18 and 18/18 pass; `docs/references.md` filled;
+  architecture/data_sources/geofence README updated; compose config/build
+  backend exit 0; see `docs/agent_reports/W4.md`.
+- Test history: T4 305 -> T5 356 -> W1 392 -> W3 413 -> W2 477 -> W4 481.
 - The user's uncommitted edits (`.env.example`, `README.md`,
   `docs/demo_script.md`, and the 8010 parts of `docker-compose.yml` /
   `docs/api_guide.md`) are not committed by Developer A.
