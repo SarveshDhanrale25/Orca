@@ -18,9 +18,9 @@ prompt §S1.3; gates and approved decisions are recorded here and in
 | T5 distance engine | DONE | 356 tests, scenarios 13/13 (26 Dec 2026); `docs/agent_reports/T5.md` | - |
 | T7 official geofence data | DONE | Gate D approved 26 Dec 2026; implemented in W1 27 Dec 2026: 128 zones (1 approximate Malvan + 3 official Goa + 124 derived platform 500 m circles) built from `data/geofences/sources/`; `scripts/build_zones.py --check` and `scripts/verify_zones.py` pass; 392 tests, scenarios 13/13; `docs/agent_reports/T7.md`, `docs/agent_reports/W1.md` | Official Malvan boundary still missing (non-blocking, stays `verified:false`) |
 | W1 Gate B + Gate D | DONE | 27 Dec 2026: 392 tests, scenarios 13/13, compose build backend exit 0, docs checks clean; `docs/agent_reports/W1.md` | W2/W3 input gates below |
-| W2 route engine | BLOCKED | Needs GEBCO netCDF subset downloaded by user into data/fixtures/gebco/ (lon 70.5-74.5, lat 14.5-19.5) | GEBCO file + attribution/version recording; approved draft/safe-depth inputs |
+| W2 route engine | BLOCKED | 28 Dec 2026 decisions approved (land >=0 m, PROPOSED cost formula, start/end blocked = insufficient_data, draft disclaimer); no GEBCO netCDF in data/fixtures/gebco/ yet | GEBCO file + attribution/version recording |
 | W2 `compute_route` tool | TODO | After engine | same |
-| W3 PFZ engine + `compute_pfz` | BLOCKED | Gate E research done 27 Dec 2026 (`docs/agent_reports/W3.md`): official INCOIS sources found, but no official 0..1 suitability score for ORCA inputs; awaiting user Option A (defer/cut) / Option B (approved proposed screening policy) / Option C (user supplies official method) | Gate E |
+| W3 PFZ "not available" + `compute_pfz` | DONE | 28 Dec 2026 Option A implemented: `backend/app/tools/pfz.py`, 22 tests in `backend/tests/unit/tools/test_pfz_tool.py`, contract + chat tests green, scenarios 13/13; `docs/agent_reports/W3.md` | B-side visible reason/URL diff proposed, awaiting approval |
 | W4 scenarios + docs | TODO | | after W2/W3 |
 | W5 freeze/demo prep | TODO | Demo date 12-13 Jan 2027 known; credentials/fixture refresh timing pending | user supplies credentials in own shell |
 | W6 PostGIS | TODO | Only after W1-W5; ask before dropping if short | cut candidate |
@@ -89,20 +89,22 @@ prompt §S1.3; gates and approved decisions are recorded here and in
   `data/geofences/zones.geojson`, tests in
   `backend/tests/unit/engines/test_official_zones.py`. Official Malvan boundary
   still missing (asked again; non-blocking for demo).
-- **Gate E (W3 PFZ):** BLOCKED - research done 27 Dec 2026 in
-  `docs/agent_reports/W3.md`. Official INCOIS sources found (INCOIS PFZ page;
-  ESSO-INCOIS-ASG-TR-02(2017): 0.3 degC SST in 3x3 / 0.5 mg/m3 chl in 5x5;
-  MOSDAC advanced method: fronts + eddy 400 km/5 cm, rank Low/Medium/High with
-  chl > 0.3 mg/m3, Ekman persistence 40 deg; Jishad et al. 2019), but no
-  official numeric 0..1 score or confidence for ORCA's coarse model SST/chl.
-  Awaiting user: Option A defer/cut W3; Option B approve a clearly proposed
-  ORCA screening index (exact formula and thresholds in the report); or Option
-  C supply an official method. No PFZ code written before approval.
-- **Gate F (W2 route):** BLOCKED - official land/depth data: user must download
-  the GEBCO netCDF subset (lon 70.5-74.5, lat 14.5-19.5; N 19.5, S 14.5, W 70.5,
-  E 74.5) from https://download.gebco.net into data/fixtures/gebco/ and record
-  version/attribution. Also need approved wave/wind penalties only from approved
-  risk YAML and no invented safe depth/draft/vessel draft; ask at W2 start.
+- **Gate E (W3 PFZ):** RESOLVED 28 Dec 2026 by user Option A - no invented
+  index; `compute_pfz` returns contract-valid `status: insufficient_data` with
+  plain reason and official INCOIS PFZ URL; implemented and tested 28 Dec 2026
+  (`backend/app/tools/pfz.py`, `backend/tests/unit/tools/test_pfz_tool.py`,
+  details in `docs/agent_reports/W3.md`). B-side visible reason/URL display
+  diff proposed, not edited (B's files).
+- **Gate F (W2 route):** APPROVED 28 Dec 2026 in the W2-W6 prompt: block land
+  where GEBCO elevation >= 0 m, no invented safe depth/draft, every route says
+  "Not checked against vessel draft, reefs or official nautical charts.";
+  PROPOSED cost = base distance_km, wave_penalty = distance_km * wave_points/100,
+  wind points into hazard_penalty the same way, current_penalty = 0, points only
+  from approved risk YAML; missing wave/wind = no penalty + `partial` +
+  disclosed; land and active zones excluded; start/end blocked =
+  `insufficient_data`. Still BLOCKED on the GEBCO netCDF file in
+  data/fixtures/gebco/ (subset N 19.5, S 14.5, W 70.5, E 74.5 from
+  https://download.gebco.net); validate/record version and attribution.
 
 ## Notes
 
@@ -127,7 +129,10 @@ prompt §S1.3; gates and approved decisions are recorded here and in
   `backend/tests/unit/supervisor/test_orchestrator_quality_gate.py` and 16 in
   `backend/tests/unit/engines/test_official_zones.py` (**392 total**); scenarios
   13/13; compose build backend exit 0. Details in `docs/agent_reports/W1.md`.
-- Test history: T4 305 -> T5 356 -> W1 392.
+- W3 (28 Dec 2026) added 22 tests in
+  `backend/tests/unit/tools/test_pfz_tool.py` and removed 1 old `compute_pfz`
+  stub case (**413 total**); scenarios 13/13; see `docs/agent_reports/W3.md`.
+- Test history: T4 305 -> T5 356 -> W1 392 -> W3 413.
 - The user's uncommitted edits (`.env.example`, `README.md`,
   `docs/demo_script.md`, and the 8010 parts of `docker-compose.yml` /
   `docs/api_guide.md`) are not committed by Developer A.

@@ -6,12 +6,6 @@ _NOT_YET = "Not implemented yet."
 _ZERO_COST = {"distance": 0.0, "wave_penalty": 0.0, "current_penalty": 0.0, "hazard_penalty": 0.0, "total": 0.0}
 
 
-def compute_pfz(**kw) -> dict:
-    return envelope("compute_pfz", "error", kw, [], _NOT_YET,
-                    cells={"type": "FeatureCollection", "features": []}, confidence="low",
-                    disclaimer="Habitat suitability indication, not a guarantee of fish presence.")
-
-
 def compute_route(**kw) -> dict:
     return envelope("compute_route", "error", kw, [], _NOT_YET, path=None, distance_km=None, distance_nm=None,
                     cost_breakdown=dict(_ZERO_COST), hazards_avoided=[],
