@@ -22,7 +22,7 @@ prompt §S1.3; gates and approved decisions are recorded here and in
 | W2 `compute_route` tool | DONE | 28 Dec 2026 real tool in `backend/app/tools/route.py`; old stub removed; real Mumbai-Ratnagiri-Goa offshore routes under 3 s with 0 land/zone crossings; `docs/agent_reports/W2.md` | same |
 | W3 PFZ "not available" + `compute_pfz` | DONE | 28 Dec 2026 Option A implemented: `backend/app/tools/pfz.py`, 22 tests in `backend/tests/unit/tools/test_pfz_tool.py`, contract + chat tests green, scenarios 13/13; `docs/agent_reports/W3.md` | B-side visible reason/URL diff proposed, awaiting approval |
 | W4 scenarios + docs | DONE | 28 Dec 2026: 481 tests (+4 runner tests), scenarios 18/18 (+5 cases), docs/references.md filled, architecture/data_sources/geofence README updated, docs checks exit 0; `docs/agent_reports/W4.md` | User's five uncommitted files untouched, proposed diffs in W4 report |
-| W5 freeze/demo prep | TODO | Demo date 12-13 Jan 2027 known; credentials/fixture refresh timing pending | user supplies credentials in own shell |
+| W5 freeze/demo prep | DONE (28 Dec dry run; 11 Jan refresh pending user) | 28 Dec 2026: clean clone 481 tests/18 scenarios, compose down -v/up --build healthy 8010, real conditions/risk/route/PFZ queries, frontend tsc/next build, UI/browser + live-clock warning banner checks, internet-off and Redis-off drills passed; `docs/RELEASE_CHECKLIST.md` written | 11 Jan 2027 user refresh with own Copernicus credentials; update date-dependent test/scenario constants and rerun gate after refresh (checklist 4.3) |
 | W6 PostGIS | TODO | Only after W1-W5; ask before dropping if short | cut candidate |
 | T8 closing PR | TODO | | |
 
@@ -116,6 +116,18 @@ prompt §S1.3; gates and approved decisions are recorded here and in
   user's five uncommitted files (`.env.example`, `README.md`,
   `docker-compose.yml`, `docs/api_guide.md`, `docs/demo_script.md`) are in
   `docs/agent_reports/W4.md`; those files were not overwritten by A.
+- **W5 follow-up (user-run):** demo window 12-13 Jan 2027. Run
+  `scripts/refresh_data.py --target fixtures --start 2027-01-11 --days 4`
+  with Copernicus credentials in your own shell on 11 Jan, verify fixture
+  coverage, update the date-dependent test/scenario/docs constants listed in
+  `docs/RELEASE_CHECKLIST.md` section 4.3 from the real refreshed data, rerun
+  the full gate, and rehearse live + offline backup modes. Cache-precedence
+  pitfall: `DATA_MODE=auto` prefers existing `data/processed` even outside
+  its date range; use `DATA_MODE=fixtures` or clear processed cache for
+  fixture-clock runs. On 28 Dec the 6 Dec demo clock had 0 active warnings
+  (banner verified separately at live clock with the curated bulletin);
+  MapLibre base style is remote, so the map is blank offline (B-side
+  proposal).
 
 ## Notes
 
@@ -153,7 +165,13 @@ prompt §S1.3; gates and approved decisions are recorded here and in
   extended from 13 to 18 and 18/18 pass; `docs/references.md` filled;
   architecture/data_sources/geofence README updated; compose config/build
   backend exit 0; see `docs/agent_reports/W4.md`.
-- Test history: T4 305 -> T5 356 -> W1 392 -> W3 413 -> W2 477 -> W4 481.
+- W5 (28 Dec 2026) made no code/test changes (481 tests, 18/18 scenarios).
+  Dry-run verification: clean clone at `83db2c5` passed; compose
+  down -v/up --build healthy on 8010; real `/query` for conditions/risk/
+  route/PFZ; frontend `tsc`/`next build`; browser UI + warning banner;
+  internet-off and Redis-off drills passed. See
+  `docs/RELEASE_CHECKLIST.md` and `docs/agent_reports/W5.md`.
+- Test history: T4 305 -> T5 356 -> W1 392 -> W3 413 -> W2 477 -> W4 481 -> W5 481.
 - The user's uncommitted edits (`.env.example`, `README.md`,
   `docs/demo_script.md`, and the 8010 parts of `docker-compose.yml` /
   `docs/api_guide.md`) are not committed by Developer A.
