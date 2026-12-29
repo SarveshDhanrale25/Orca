@@ -27,8 +27,9 @@ prompt §S1.3; gates and approved decisions are recorded here and in
 | C1 route endpoint snap | DONE | 29 Dec 2026: land start/end moves to nearest GEBCO sea cell outside every zone within 15 km with full disclosure; 493 tests (+7), scenarios 18/18, real Mumbai->Goa and Mumbai->Ratnagiri chat routes `ok`, zero land/zone crossings, warm < 3 s; `docs/agent_reports/C1.md` | C2/C3/C5 follow-ups below |
 | C2 visible route/PFZ reason | DONE | 29 Dec 2026: smallest assembler helper adds exact route/PFZ `reason` + all tool `limitations` to chat caveats; warnings remain first; 496 tests (+3), scenarios 18/18, real route 15 caveats / PFZ 9 caveats; `docs/agent_reports/C2.md` | C3/C5 follow-ups below |
 | C3 offline map fallback | DONE | 29 Dec 2026: `frontend/src/components/map/MapView.tsx` falls back to a plain local background style (no sources/third-party data) on remote style error or 4 s timeout; marker + route/PFZ/geofence overlays visible with network blocked; `tsc`/`next build` exit 0; `docs/agent_reports/C3.md` | C5 follow-up below |
-| W6 PostGIS | TODO | Only after W1-W5; ask before dropping if short | cut candidate |
-| T8 closing PR | TODO | | |
+| C5 full gate + release hand-off | DONE | 29 Dec 2026: rebuilt Docker stack from `down -v`; 4 real `/query` paths (route `ok` 453.0 km with C1 snap + C2 caveats, PFZ honest `insufficient_data`), online + network-blocked UI checks, internet-off and Redis-off drills, local and clean-clone full gates; `docs/RELEASE_CHECKLIST.md` updated (masked creds, C4 manifest, offline map); `docs/agent_reports/C5.md` | PR review by user; 11 Jan 2027 user fixture refresh via second PR |
+| W6 PostGIS | DEFERRED | Cut from Part 1 to protect the frozen build; requires explicit user approval after freeze | Not part of Part 1 submission |
+| T8 closing PR | READY FOR REVIEW | PR text + compare link in `docs/RELEASE_CHECKLIST.md` section 5 and C5 report; Developer A does not open/merge PR or push `main` | User review, PR creation/merge on GitHub |
 
 ## Approved decisions (Gate A, 21 Dec 2026)
 
@@ -123,18 +124,22 @@ prompt §S1.3; gates and approved decisions are recorded here and in
   diffs for the user's five uncommitted files (`.env.example`, `README.md`,
   `docker-compose.yml`, `docs/api_guide.md`, `docs/demo_script.md`) are in
   `docs/agent_reports/W4.md`; those files were not overwritten by A.
-- **W5 follow-up (user-run):** demo window 12-13 Jan 2027. Run
+- **W5/C5 follow-up (user-run):** demo window 12-13 Jan 2027. Run
   `scripts/refresh_data.py --target fixtures --start 2027-01-11 --days 4`
-  with Copernicus credentials in your own shell on 11 Jan, verify fixture
-  coverage, update the date-dependent test/scenario/docs constants listed in
-  `docs/RELEASE_CHECKLIST.md` section 4.3 from the real refreshed data, rerun
-  the full gate, and rehearse live + offline backup modes. Cache-precedence
-  pitfall: `DATA_MODE=auto` prefers existing `data/processed` even outside
-  its date range; use `DATA_MODE=fixtures` or clear processed cache for
-  fixture-clock runs. On 28 Dec the 6 Dec demo clock had 0 active warnings
-  (banner verified separately at live clock with the curated bulletin);
-  since C3 (29 Dec 2026) the remote MapLibre style falls back to a plain local
-  background offline, with overlays and markers kept visible.
+  with Copernicus credentials read masked in your own shell on 11 Jan, verify
+  fixture coverage, update the single clock manifest
+  `evaluation/fixture_clock.yaml` (`fixture_start_utc`,
+  `snapshot_fetched_at_ist`, `snapshot_alert_count`) from the real refreshed
+  data, re-check refreshed expectations listed in
+  `docs/RELEASE_CHECKLIST.md` section 4.3, rerun the full gate, and rehearse
+  live + offline backup modes. Cache-precedence pitfall: `DATA_MODE=auto`
+  prefers existing `data/processed` even outside its date range; use
+  `DATA_MODE=fixtures` or clear processed cache for fixture-clock runs. On
+  28 Dec the 6 Dec demo clock had 0 active warnings (banner verified
+  separately at live clock with the curated bulletin); since C3 (29 Dec 2026)
+  the remote MapLibre style falls back to a plain local background offline,
+  with overlays and markers kept visible. The refresh goes on `mem_a` via a
+  second PR after the submission tag on `main`.
 
 ## Notes
 
@@ -202,7 +207,14 @@ prompt §S1.3; gates and approved decisions are recorded here and in
   blocked showed local background, route/PFZ/geofence cards and marker, while
   online run kept remote style (`data-map-fallback="false"`, HTTP 200); see
   `docs/agent_reports/C3.md`.
-- Test history: T4 305 -> T5 356 -> W1 392 -> W3 413 -> W2 477 -> W4 481 -> W5 481 -> C4 486 -> C1 493 -> C2 496.
+- C5 (29 Dec 2026) made no code/test changes (496 tests, 18/18 scenarios):
+  `docker compose down -v` + `up --build` healthy on 8010; real `/query`
+  conditions/risk/route/PFZ checks (route `ok` 452.9595 km with C1 snap and
+  C2 caveats; PFZ honest `insufficient_data`); online + network-blocked UI
+  checks; internet-off and Redis-off drills; local and clean-clone full
+  gates; updated `docs/RELEASE_CHECKLIST.md` with masked credential input and
+  C4 single-manifest refresh; see `docs/agent_reports/C5.md`.
+- Test history: T4 305 -> T5 356 -> W1 392 -> W3 413 -> W2 477 -> W4 481 -> W5 481 -> C4 486 -> C1 493 -> C2 496 -> C3 496 -> C5 496.
 - The user's uncommitted edits (`.env.example`, `README.md`,
   `docs/demo_script.md`, and the 8010 parts of `docker-compose.yml` /
   `docs/api_guide.md`) are not committed by Developer A.
