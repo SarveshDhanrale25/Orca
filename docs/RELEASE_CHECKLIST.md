@@ -45,9 +45,15 @@ scenarios, `compileall`/`pyflakes` exit 0, docs paths clean, `npm ci` (143
 packages; 3 audit advisories reported by npm, no error), `npx tsc --noEmit`
 exit 0 and `npx next build` exit 0 with 6/6 static pages.
 
-The C5 final clean-clone run of the final `mem_a` commit is recorded in
-`docs/agent_reports/C5.md` (no local `.env`, no `data/processed`, fresh
-`node_modules`); the same commit is the one reviewed in the PR.
+The C5 clean clone on 29 Dec 2026 of `mem_a` at `f9985f7` (no local `.env`,
+`data/processed` only `.gitkeep`, fresh `node_modules`; a docs-only follow-up
+commit records this evidence, with no code/fixture/frontend change) passed:
+`496 passed in 31.61s`, `18/18 scenarios passed`, `compileall`/`pyflakes` exit
+0, docs paths OK, secrets scan clean (`env files: none`; `GREP: no matches`),
+`docker compose config --quiet` and `docker compose build backend` exit 0,
+`npm ci` added 143 packages (3 audit advisories reported by npm, no error),
+`npx tsc --noEmit` exit 0 and `npx next build` exit 0 with 6/6 static pages.
+Full outputs are in `docs/agent_reports/C5.md`.
 
 ### 2.2 Working repository Docker rebuild (C5, 29 Dec 2026)
 
