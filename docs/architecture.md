@@ -501,6 +501,14 @@ so `docker-compose.yml` disables the inherited healthcheck for them.
 - **Chlorophyll is coarse** (about 28 km, daily) and SST is a model value at
   0.49 m, not satellite skin temperature.
 - **Open-Meteo is non-commercial** and must be credited in the UI.
+- **Offline map fallback.** Since C3 (29 Dec 2026)
+  `frontend/src/components/map/MapView.tsx` keeps the remote MapLibre demo
+  style when online, but if its style fails to load or does not load within
+  4 s it switches to a plain local background style with no sources or
+  third-party data. Markers and the route/PFZ/geofence overlay cards remain
+  visible, and the map pane stays viewport-height (`h-screen`, sticky on
+  desktop) so overlays remain on screen while chat scrolls. The fallback is a
+  flat background, not coastlines or tiles.
 - **The LLM narrator is optional.** Without Groq the template answer is used; the
   number guard protects both paths.
 - **No alert history or audit database** until Part 2.

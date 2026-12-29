@@ -26,6 +26,7 @@ prompt §S1.3; gates and approved decisions are recorded here and in
 | C4 one fixture clock | DONE | 29 Dec 2026: `evaluation/fixture_clock.yaml` + `backend/app/fixture_clock.py` drive test/scenario clocks; 486 tests (+5), scenarios 18/18, compileall/pyflakes/docs/secrets/compose config+build green; `docs/agent_reports/C4.md` | 11 Jan refresh edits one manifest setting, then real refreshed expectations only |
 | C1 route endpoint snap | DONE | 29 Dec 2026: land start/end moves to nearest GEBCO sea cell outside every zone within 15 km with full disclosure; 493 tests (+7), scenarios 18/18, real Mumbai->Goa and Mumbai->Ratnagiri chat routes `ok`, zero land/zone crossings, warm < 3 s; `docs/agent_reports/C1.md` | C2/C3/C5 follow-ups below |
 | C2 visible route/PFZ reason | DONE | 29 Dec 2026: smallest assembler helper adds exact route/PFZ `reason` + all tool `limitations` to chat caveats; warnings remain first; 496 tests (+3), scenarios 18/18, real route 15 caveats / PFZ 9 caveats; `docs/agent_reports/C2.md` | C3/C5 follow-ups below |
+| C3 offline map fallback | DONE | 29 Dec 2026: `frontend/src/components/map/MapView.tsx` falls back to a plain local background style (no sources/third-party data) on remote style error or 4 s timeout; marker + route/PFZ/geofence overlays visible with network blocked; `tsc`/`next build` exit 0; `docs/agent_reports/C3.md` | C5 follow-up below |
 | W6 PostGIS | TODO | Only after W1-W5; ask before dropping if short | cut candidate |
 | T8 closing PR | TODO | | |
 
@@ -132,8 +133,8 @@ prompt §S1.3; gates and approved decisions are recorded here and in
   its date range; use `DATA_MODE=fixtures` or clear processed cache for
   fixture-clock runs. On 28 Dec the 6 Dec demo clock had 0 active warnings
   (banner verified separately at live clock with the curated bulletin);
-  MapLibre base style is remote, so the map is blank offline (B-side
-  proposal).
+  since C3 (29 Dec 2026) the remote MapLibre style falls back to a plain local
+  background offline, with overlays and markers kept visible.
 
 ## Notes
 
@@ -192,6 +193,15 @@ prompt §S1.3; gates and approved decisions are recorded here and in
   `backend/app/supervisor/response_assembler.py` (approved smallest diff);
   added 3 tests (**496 total**), scenarios 18/18, warnings stay first; see
   `docs/agent_reports/C2.md`.
+- C3 (29 Dec 2026) changed only B's
+  `frontend/src/components/map/MapView.tsx`: remote MapLibre style failure or
+  4 s timeout switches to a plain local background style (`sources: {}`, no
+  third-party data); marker and route/PFZ/geofence overlays stay visible in
+  the viewport (`h-screen` + `md:sticky`); `npx tsc --noEmit` and
+  `npx next build` exit 0; headless Chrome with `demotiles.maplibre.org`
+  blocked showed local background, route/PFZ/geofence cards and marker, while
+  online run kept remote style (`data-map-fallback="false"`, HTTP 200); see
+  `docs/agent_reports/C3.md`.
 - Test history: T4 305 -> T5 356 -> W1 392 -> W3 413 -> W2 477 -> W4 481 -> W5 481 -> C4 486 -> C1 493 -> C2 496.
 - The user's uncommitted edits (`.env.example`, `README.md`,
   `docs/demo_script.md`, and the 8010 parts of `docker-compose.yml` /
