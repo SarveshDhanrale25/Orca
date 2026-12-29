@@ -25,6 +25,7 @@ prompt §S1.3; gates and approved decisions are recorded here and in
 | W5 freeze/demo prep | DONE (28 Dec dry run; 11 Jan refresh pending user) | 28 Dec 2026: clean clone 481 tests/18 scenarios, compose down -v/up --build healthy 8010, real conditions/risk/route/PFZ queries, frontend tsc/next build, UI/browser + live-clock warning banner checks, internet-off and Redis-off drills passed; `docs/RELEASE_CHECKLIST.md` written | 11 Jan 2027 user refresh with own Copernicus credentials; update date-dependent test/scenario constants and rerun gate after refresh (checklist 4.3) |
 | C4 one fixture clock | DONE | 29 Dec 2026: `evaluation/fixture_clock.yaml` + `backend/app/fixture_clock.py` drive test/scenario clocks; 486 tests (+5), scenarios 18/18, compileall/pyflakes/docs/secrets/compose config+build green; `docs/agent_reports/C4.md` | 11 Jan refresh edits one manifest setting, then real refreshed expectations only |
 | C1 route endpoint snap | DONE | 29 Dec 2026: land start/end moves to nearest GEBCO sea cell outside every zone within 15 km with full disclosure; 493 tests (+7), scenarios 18/18, real Mumbai->Goa and Mumbai->Ratnagiri chat routes `ok`, zero land/zone crossings, warm < 3 s; `docs/agent_reports/C1.md` | C2/C3/C5 follow-ups below |
+| C2 visible route/PFZ reason | DONE | 29 Dec 2026: smallest assembler helper adds exact route/PFZ `reason` + all tool `limitations` to chat caveats; warnings remain first; 496 tests (+3), scenarios 18/18, real route 15 caveats / PFZ 9 caveats; `docs/agent_reports/C2.md` | C3/C5 follow-ups below |
 | W6 PostGIS | TODO | Only after W1-W5; ask before dropping if short | cut candidate |
 | T8 closing PR | TODO | | |
 
@@ -96,7 +97,9 @@ prompt §S1.3; gates and approved decisions are recorded here and in
   plain reason and official INCOIS PFZ URL; implemented and tested 28 Dec 2026
   (`backend/app/tools/pfz.py`, `backend/tests/unit/tools/test_pfz_tool.py`,
   details in `docs/agent_reports/W3.md`). B-side visible reason/URL display
-  diff proposed, not edited (B's files).
+  was approved as C2 and implemented 29 Dec 2026 in
+  `backend/app/supervisor/response_assembler.py` (see
+  `docs/agent_reports/C2.md`).
 - **Gate F (W2 route):** APPROVED 28 Dec 2026 and IMPLEMENTED 28 Dec 2026
   (`docs/agent_reports/W2.md`): block land where GEBCO elevation >= 0 m, no
   invented safe depth/draft, every route says "Not checked against vessel
@@ -112,10 +115,11 @@ prompt §S1.3; gates and approved decisions are recorded here and in
   29 Dec 2026) resolved this by snapping land endpoints up to 15 km with full
   disclosure. Open non-blocking ask remains: confirm the edge hazard convention
   (conservative max of endpoint points used).
-- **W4 follow-ups (non-blocking):** B-side visible chat/UI display for the
-  `check_geofence` result and for PFZ/route `reason`/limitations remains a
-  proposed B-side change awaiting approval. Exact proposed diffs for the
-  user's five uncommitted files (`.env.example`, `README.md`,
+- **W4 follow-ups (non-blocking):** PFZ/route `reason`/limitations visibility
+  in chat was approved as C2 and implemented 29 Dec 2026 (see
+  `docs/agent_reports/C2.md`). B-side visible chat display for the
+  `check_geofence` result remains an open proposed B-side change. Exact proposed
+  diffs for the user's five uncommitted files (`.env.example`, `README.md`,
   `docker-compose.yml`, `docs/api_guide.md`, `docs/demo_script.md`) are in
   `docs/agent_reports/W4.md`; those files were not overwritten by A.
 - **W5 follow-up (user-run):** demo window 12-13 Jan 2027. Run
@@ -183,7 +187,12 @@ prompt §S1.3; gates and approved decisions are recorded here and in
   added 7 tests (**493 total**), scenarios 18/18, real Mumbai->Goa and
   Mumbai->Ratnagiri chat routes `ok` and under 3 s warm; see
   `docs/agent_reports/C1.md`.
-- Test history: T4 305 -> T5 356 -> W1 392 -> W3 413 -> W2 477 -> W4 481 -> W5 481 -> C4 486 -> C1 493.
+- C2 (29 Dec 2026) surfaced route/PFZ `reason` and all tool limitations in
+  chat caveats via a 21-line helper plus two calls in B's
+  `backend/app/supervisor/response_assembler.py` (approved smallest diff);
+  added 3 tests (**496 total**), scenarios 18/18, warnings stay first; see
+  `docs/agent_reports/C2.md`.
+- Test history: T4 305 -> T5 356 -> W1 392 -> W3 413 -> W2 477 -> W4 481 -> W5 481 -> C4 486 -> C1 493 -> C2 496.
 - The user's uncommitted edits (`.env.example`, `README.md`,
   `docs/demo_script.md`, and the 8010 parts of `docker-compose.yml` /
   `docs/api_guide.md`) are not committed by Developer A.

@@ -454,7 +454,10 @@ so `docker-compose.yml` disables the inherited healthcheck for them.
 - **Top-level warnings come from `get_weather_hazards`.** Since F1b
   (26 Dec 2026) the planner includes it for risk, PFZ and route too, so active
   official warnings appear first. Tool results embedded in `risk`/`pfz`/`route`
-  are still passed through unchanged.
+  are still passed through unchanged. Since C2 (29 Dec 2026) the assembler also
+  adds route/PFZ `reason` and all tool `limitations` verbatim to the visible
+  chat `caveats` list; official warnings remain the separate first block and
+  are not reordered.
 - **PFZ is an honest "not available", not a map of fish.** Since W3 (28 Dec
   2026) `compute_pfz` returns `status: insufficient_data`, an empty cell set and
   the official INCOIS PFZ advisory URL under Gate E Option A. No official
