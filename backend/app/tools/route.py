@@ -16,6 +16,12 @@ Why it exists
       wind points into `hazard_penalty` the same way, `current_penalty = 0`;
     - missing wave/wind = no penalty + `status: partial` + disclosed;
     - land/zone-blocked start/end or unreachable = `insufficient_data`;
+    - C1 (approved 29 Dec 2026): a route endpoint on land may move to the
+      nearest GEBCO sea cell outside every zone, at most 15 km away; the
+      original point, moved point and distance are stated in `reason` and
+      `limitations`, and the moved point is labelled "not an official harbour
+      or departure point"; if no sea cell exists within 15 km the route stays
+      `insufficient_data`;
     - every route carries "Not checked against vessel draft, reefs or official
       nautical charts." and the contract disclaimer;
     - severe wave/wind path cells or an active official warning for the area
@@ -53,7 +59,12 @@ from app.connectors.open_meteo_connector import OpenMeteoConnector, _load as loa
 from app.connectors.sachet_connector import SachetConnector
 from app.engines.distance_engine import DEGREE_KM
 from app.engines.geofence_engine import load_zones, split_by_time
-from app.engines.route_astar import plan_route, severe_points
+from app.engines.route_astar import (
+    ENDPOINT_SNAP_MAX_KM,
+    plan_route,
+    severe_points,
+    snap_land_endpoint,
+)
 from app.processing.netcdf_reader import field_at, load_nc, sha256_of, times_utc
 from app.processing.normaliser import ist_iso, parse_ist, to_ist
 from app.processing.point_extractor import haversine_km, nearest_time
@@ -151,6 +162,17 @@ def _dedupe(items) -> list[str]:
         if isinstance(item, str) and item and item not in out:
             out.append(item)
     return out
+
+
+def _snap_sentence(label: str, original: tuple[float, float],
+                   moved: tuple[float, float], distance_km: float) -> str:
+    """C1 disclosure for a moved land endpoint (same text in reason + limitations)."""
+    return (
+        f"{label.capitalize()} point was on land at ({original[0]:.4f}, {original[1]:.4f}); "
+        f"moved to the nearest GEBCO sea cell outside every zone at "
+        f"({moved[0]:.4f}, {moved[1]:.4f}), {distance_km:.2f} km away. "
+        "The moved point is not an official harbour or departure point."
+    )
 
 
 # --------------------------------------------------------------------------
@@ -604,6 +626,52 @@ def compute_route(start=None, end=None, time=None, **extra) -> dict:
     zones_ev = _zones_evidence(zones_path, slat, slon, when, len(zones))
     base_evidence = [gebco_ev, zones_ev]
 
+    # 1b. C1: move a land endpoint to the nearest GEBCO sea cell outside every
+    # zone within 15 km. Water points and outside-grid points are unchanged so
+    # all existing Gate F land/zone/coverage checks still run in the engine.
+    effective_start, effective_end = start_pt, end_pt
+    snap_sentences: list[str] = []
+    snap_failures: list[str] = []
+    try:
+        snaps = {
+            label: snap_land_endpoint(point[0], point[1], grid.lats, grid.lons,
+                                      grid.elevation, zones)
+            for label, point in (("start", start_pt), ("end", end_pt))
+        }
+    except Exception as exc:
+        log.exception("compute_route endpoint snap check failed")
+        return _error(inputs, f"Route endpoint check failed ({type(exc).__name__}).",
+                      [grid_note], evidence=base_evidence)
+    for label in ("start", "end"):
+        snap = snaps[label]
+        if snap["code"] == "no_sea_within_range":
+            snap_failures.append(label)
+        elif snap["moved"]:
+            if label == "start":
+                effective_start = snap["point"]
+            else:
+                effective_end = snap["point"]
+            snap_sentences.append(
+                _snap_sentence(label, snap["original"], snap["point"], snap["distance_km"])
+            )
+    if snap_failures:
+        failure_parts = [
+            f"The {label} point is on land or unknown elevation (GEBCO elevation >= 0 m), "
+            f"and no GEBCO sea cell outside every zone was found within {ENDPOINT_SNAP_MAX_KM:g} km."
+            for label in snap_failures
+        ]
+        reason = "Route could not be computed: " + " ".join(failure_parts)
+        if snap_sentences:
+            reason += " " + " ".join(snap_sentences)
+        limits = list(snap_sentences) + [
+            f"Endpoint relocation is limited to {ENDPOINT_SNAP_MAX_KM:g} km and only applies to a land "
+            "point; the failed endpoint was not moved and no path was produced.",
+            grid_note,
+            "Gate F policy blocks any point where GEBCO elevation is >= 0 m; a moved endpoint is "
+            "only a nearby sea cell, not an official harbour or departure point.",
+        ]
+        return _insufficient(inputs, reason, _dedupe(limits), base_evidence)
+
     # 2. Approved risk rules (only source of wave/wind penalty points).
     try:
         rules = load_rules()
@@ -637,10 +705,11 @@ def compute_route(start=None, end=None, time=None, **extra) -> dict:
             if isinstance(ev, dict):
                 evidence.append(ev)
 
-    # 4. Run the pure A* engine (never mutates inputs).
+    # 4. Run the pure A* engine (never mutates inputs). C1 uses the moved
+    # endpoint only after its disclosure has been recorded above.
     try:
         result = plan_route(
-            (slat, slon), (elat, elon), grid.lats, grid.lons, grid.elevation,
+            effective_start, effective_end, grid.lats, grid.lons, grid.elevation,
             active_zones=active,
             wave_raw=wave_info["raw"] if wave_info is not None else None,
             wind_raw=wind_info["raw"] if wind_info is not None else None,
@@ -679,6 +748,9 @@ def compute_route(start=None, end=None, time=None, **extra) -> dict:
         else:
             return _error(inputs, f"Route could not be computed: {detail}",
                           [f"Internal code: {code}."], evidence=evidence)
+        if snap_sentences:
+            reason = f"{reason} " + " ".join(snap_sentences)
+            limits = list(limits) + list(snap_sentences)
         return _insufficient(inputs, reason, _dedupe(limits), evidence)
 
     # 5. Assemble reason, limitations and hazards_avoided.
@@ -745,6 +817,7 @@ def compute_route(start=None, end=None, time=None, **extra) -> dict:
     limits: list[str] = list(lead_limits)
     # Gate F mandatory sentence: always present in both reason (below) and limitations.
     limits.append(DRAFT_NOTE)
+    limits.extend(snap_sentences)
     limits.append(grid_note)
     limits.append(
         "Route cost uses the PROPOSED risk model - requires validation: wave and wind points "
@@ -799,6 +872,7 @@ def compute_route(start=None, end=None, time=None, **extra) -> dict:
         f"{dist_km:.1f} km ({dist_nm:.1f} nm), avoiding land (GEBCO elevation >= 0 m) and "
         f"{len(active)} active official zone(s) among {len(zones)} loaded zones."
     )
+    reason_parts.extend(snap_sentences)
     reason_parts.append(
         f"PROPOSED cost total {total:.2f}: distance {dist_km:.2f} + wave penalty {wave_pen:.2f} + "
         f"current penalty 0.00 + wind hazard penalty {wind_pen:.2f}; points come from the approved "

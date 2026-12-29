@@ -17,18 +17,21 @@ from pathlib import Path
 import numpy as np
 import pytest
 import yaml
-from shapely.geometry import box
+from shapely.geometry import Point, box
 
 from app.engines.distance_engine import great_circle_km
 from app.engines.geofence_engine import Zone, violating_segments
 from app.engines.route_astar import (
+    ENDPOINT_SNAP_MAX_KM,
     RouteRuleError,
     _edges,
     _segment_hits_land,
     band_points,
     plan_route,
     severe_points,
+    snap_land_endpoint,
 )
+from app.processing.point_extractor import haversine_km
 
 ROOT = Path(__file__).resolve().parents[4]
 RULES = ROOT / "backend" / "app" / "engines" / "rules"
@@ -288,6 +291,98 @@ def test_route_prefers_lower_penalty_side_only_when_detour_is_worth_it(rules):
     assert res["ok"] is True
     # Path stays west of the moderate band where possible; penalty is small.
     assert res["wave_penalty"] < res["distance_km"] * 0.25
+
+
+# ---------- C1: land endpoint snapping (pure helper) ----------
+
+def _land_block(lats, lons, elev, lat=14.2, lon=73.2, half=1):
+    i = int(np.argmin(np.abs(lats - lat)))
+    j = int(np.argmin(np.abs(lons - lon)))
+    elev[i - half:i + half + 1, j - half:j + half + 1] = 10.0
+    return i, j
+
+
+def _expected_snap(lats, lons, elev, lat, lon, zones=(), max_km=ENDPOINT_SNAP_MAX_KM):
+    lat_idx, lon_idx = np.nonzero((np.isfinite(elev)) & (elev < 0.0))
+    best = None
+    for a, b in zip(lat_idx, lon_idx):
+        la, lo = float(lats[a]), float(lons[b])
+        d = float(haversine_km(lat, lon, la, lo))
+        if d > max_km:
+            continue
+        if any(z.geometry.intersects(Point(lo, la)) for z in zones):
+            continue
+        key = (d, int(a), int(b))
+        if best is None or key < best[0]:
+            best = (key, (la, lo), d)
+    return best
+
+
+def test_snap_land_endpoint_moves_to_nearest_sea_cell_deterministically():
+    lats, lons, elev = _grid()
+    i, j = _land_block(lats, lons, elev)
+    lat, lon = float(lats[i]), float(lons[j])
+    assert snap_land_endpoint(lat, lon, lats, lons, elev)["moved"] is True
+    first = snap_land_endpoint(lat, lon, lats, lons, elev)
+    second = snap_land_endpoint(lat, lon, lats, lons, elev)
+    assert first == second
+    assert first["code"] is None and first["moved"] is True
+    assert first["original"] == (lat, lon)
+    expected = _expected_snap(lats, lons, elev, lat, lon)
+    assert first["point"] == pytest.approx(expected[1])
+    assert first["distance_km"] == pytest.approx(expected[2])
+    assert first["distance_km"] <= ENDPOINT_SNAP_MAX_KM == 15.0
+    la, lo = first["point"]
+    assert (la, lo) != (lat, lon)
+    assert float(elev[int(np.argmin(np.abs(lats - la))), int(np.argmin(np.abs(lons - lo)))]) < 0.0
+
+
+def test_snap_land_endpoint_skips_sea_cells_inside_any_zone():
+    lats, lons, elev = _grid()
+    i, j = _land_block(lats, lons, elev)
+    lat, lon = float(lats[i]), float(lons[j])
+    # Cover the nearest (east/west tie-break) water cell with an official-style zone.
+    nearest_free = snap_land_endpoint(lat, lon, lats, lons, elev)["point"]
+    zone_geom = box(nearest_free[1] - 0.0005, nearest_free[0] - 0.0005,
+                    nearest_free[1] + 0.0005, nearest_free[0] + 0.0005)
+    zone = Zone("c1_zone", "C1 test zone", "restricted", "Test authority", None, zone_geom)
+    res = snap_land_endpoint(lat, lon, lats, lons, elev, [zone])
+    assert res["moved"] is True
+    assert res["point"] != nearest_free
+    assert not zone_geom.intersects(Point(res["point"][1], res["point"][0]))
+    expected = _expected_snap(lats, lons, elev, lat, lon, zones=[zone])
+    assert res["point"] == pytest.approx(expected[1])
+    assert res["distance_km"] == pytest.approx(expected[2])
+    assert res["distance_km"] >= snap_land_endpoint(lat, lon, lats, lons, elev)["distance_km"]
+
+
+def test_snap_land_endpoint_leaves_water_and_outside_grid_unchanged():
+    lats, lons, elev = _grid()
+    water = (float(lats[0]), float(lons[0]))
+    res = snap_land_endpoint(*water, lats, lons, elev)
+    assert res["moved"] is False and res["code"] is None
+    assert res["point"] == water and res["distance_km"] == 0.0
+    outside = (float(lats[-1]) + 1.0, float(lons[-1]) + 1.0)
+    out = snap_land_endpoint(*outside, lats, lons, elev)
+    assert out["moved"] is False and out["code"] == "outside_grid"
+    assert out["point"] == outside
+
+
+def test_snap_land_endpoint_respects_max_km_and_reports_no_sea():
+    lats, lons, elev = _grid()
+    i, j = _land_block(lats, lons, elev)
+    lat, lon = float(lats[i]), float(lons[j])
+    free = snap_land_endpoint(lat, lon, lats, lons, elev)
+    too_far = snap_land_endpoint(lat, lon, lats, lons, elev, max_km=free["distance_km"] - 0.01)
+    assert too_far["moved"] is False and too_far["code"] == "no_sea_within_range"
+    assert too_far["point"] is None and too_far["distance_km"] is None
+    at_limit = snap_land_endpoint(lat, lon, lats, lons, elev, max_km=free["distance_km"])
+    assert at_limit["moved"] is True and at_limit["point"] == free["point"]
+    all_land = np.full(elev.shape, 30.0)
+    none = snap_land_endpoint(lat, lon, lats, lons, all_land)
+    assert none["moved"] is False and none["code"] == "no_sea_within_range" and none["point"] is None
+    with pytest.raises(ValueError):
+        snap_land_endpoint(lat, lon, lats, lons, elev, max_km=0.0)
 
 
 # ---------- determinism, input safety, errors ----------

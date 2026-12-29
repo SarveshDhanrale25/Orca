@@ -11,6 +11,11 @@ question. These tests prove:
 - seasonal zones are judged at the requested IST date,
 - real GEBCO/fixture routes (Mumbai-Ratnagiri-Goa offshore points) cross zero
   land cells and zero active zones and finish well inside the 8 s tool timeout,
+- C1: land route endpoints snap to the nearest GEBCO sea cell outside every
+  zone within 15 km, disclose original/moved/distance and the "not an official
+  harbour or departure point" label in reason+limitations, inland points with
+  no sea cell within 15 km still fail, and real Mumbai->Goa / Mumbai->Ratnagiri
+  chat routes return zero land/zone-crossing paths deterministically under 3 s,
 - the route reaches B's chat answer/map layer intact.
 """
 from __future__ import annotations
@@ -22,16 +27,19 @@ import shutil
 import time
 from pathlib import Path
 
+import numpy as np
 import pytest
+from shapely.geometry import Point
 
 import app.tools as tools
 from app.config import settings
 from app.connectors.gebco_connector import GebcoConnector
 from app.engines.distance_engine import km_to_nm
 from app.engines.geofence_engine import load_zones, split_by_time, violating_segments
-from app.engines.route_astar import _edges, _segment_hits_land
-from app.fixture_clock import fixture_iso
+from app.engines.route_astar import _edges, _point_cell, _segment_hits_land
+from app.fixture_clock import fixture_iso, integration_demo_now_ist
 from app.processing.normaliser import parse_ist
+from app.processing.point_extractor import haversine_km
 from app.schemas import QueryRequest
 from app.supervisor.orchestrator import handle_query
 from conftest import WHEN, alert, contract_errors, make_warnings
@@ -183,10 +191,55 @@ def test_seasonal_zone_is_judged_at_requested_ist_date(tmp_path, monkeypatch):
     assert "Monsoon closure" in jul["reason"]
 
 
-# ---------- land/start/end/unreachable/outside grid ----------
+# ---------- land endpoint snapping (C1), land/start/end/unreachable/outside grid ----------
 
-def test_start_or_end_on_land_is_insufficient_data(tmp_path, monkeypatch):
-    _custom_data(tmp_path, monkeypatch, land_box=(71.9, 17.9, 72.1, 18.1))
+def test_land_endpoint_within_15km_is_moved_and_disclosed(tmp_path, monkeypatch):
+    """C1: a coastal land endpoint moves to the nearest sea cell and says so."""
+    dataset = full_route_dataset(tmp_path, land_box=(71.9, 17.9, 72.1, 18.1))
+    _warnings_empty_but_alive(tmp_path)
+    _activate(tmp_path, monkeypatch)
+    out = tools.compute_route(start=START, end=END, time=WHEN)
+    assert contract_errors("RouteOutput", out) == []
+    assert out["status"] == "ok" and out["path"] is not None
+    assert out["inputs_used"] == {"start": START, "end": END, "time": WHEN}
+    coords = out["path"]["coordinates"]
+    moved = (coords[0][1], coords[0][0])
+    original = (START["lat"], START["lon"])
+    assert moved != original
+    assert coords[-1] == pytest.approx([END["lon"], END["lat"]])
+    dist = float(haversine_km(original[0], original[1], moved[0], moved[1]))
+    assert 0.0 < dist <= 15.0
+    assert out["distance_km"] > 0.0
+    # Synthetic grid check: moved point is a sea cell outside every zone.
+    lats_syn = np.round(np.linspace(14.5, 19.5, 41), 4)
+    lons_syn = np.round(np.linspace(70.5, 74.5, 41), 4)
+    lat_edges, lon_edges = _edges(lats_syn), _edges(lons_syn)
+    elev = dataset["elevation"].astype("float64")
+    moved_cell = _point_cell(moved[0], moved[1], lat_edges, lon_edges)
+    assert moved_cell is not None and elev[moved_cell] < 0.0
+    zones = load_zones(tmp_path / "geofences" / "zones.geojson")
+    assert not any(z.geometry.intersects(Point(moved[1], moved[0])) for z in zones)
+    sentence_bits = (
+        "was on land at (18.0000, 72.0000)",
+        f"({moved[0]:.4f}, {moved[1]:.4f})",
+        f"{dist:.2f} km away",
+        "not an official harbour or departure point",
+    )
+    for bit in sentence_bits:
+        assert bit in out["reason"]
+        assert any(bit in x for x in out["limitations"])
+    assert DRAFT_NOTE in out["reason"] and DRAFT_NOTE in out["limitations"]
+    assert out["disclaimer"] == DISCLAIMER
+    # The final path itself still has zero land/zone crossings.
+    pts = [(c[1], c[0]) for c in coords]
+    for a, b in zip(pts[:-1], pts[1:]):
+        assert not _segment_hits_land(a[0], a[1], b[0], b[1], lat_edges, lon_edges, elev)
+    assert violating_segments(zones, pts) == []
+
+
+def test_inland_point_with_no_sea_within_15km_is_insufficient_data(tmp_path, monkeypatch):
+    """C1: no sea cell within 15 km means the endpoint is not moved and the route fails."""
+    _custom_data(tmp_path, monkeypatch, land_box=(71.5, 17.5, 72.5, 18.5))
     start_land = tools.compute_route(start=START, end=END, time=WHEN)
     assert contract_errors("RouteOutput", start_land) == []
     assert start_land["status"] == "insufficient_data" and start_land["path"] is None
@@ -196,13 +249,17 @@ def test_start_or_end_on_land_is_insufficient_data(tmp_path, monkeypatch):
                                             "total": 0.0}
     assert start_land["hazards_avoided"] == []
     assert "start point is on land" in start_land["reason"]
+    assert "no GEBCO sea cell outside every zone was found within 15 km" in start_land["reason"]
+    assert any("15 km" in x for x in start_land["limitations"])
     assert DRAFT_NOTE in start_land["limitations"]
     assert start_land["disclaimer"] == DISCLAIMER
     # Same land guard applies to the destination.
     end_land = tools.compute_route(start={"lat": 14.75, "lon": 70.75}, end=START, time=WHEN)
     assert contract_errors("RouteOutput", end_land) == []
-    assert end_land["status"] == "insufficient_data"
+    assert end_land["status"] == "insufficient_data" and end_land["path"] is None
     assert "end point is on land" in end_land["reason"]
+    assert "no GEBCO sea cell outside every zone was found within 15 km" in end_land["reason"]
+    assert DRAFT_NOTE in end_land["limitations"]
 
 
 def test_unreachable_and_outside_grid_are_insufficient_data(tmp_path, monkeypatch):
@@ -487,11 +544,104 @@ def test_real_fixture_routes_zero_land_and_zone_crossings(real_fixtures, label, 
     ("Mumbai", {"lat": 18.94, "lon": 72.83}),
     ("Ratnagiri", {"lat": 16.99, "lon": 73.30}),
 ])
-def test_real_gazetteer_city_points_are_blocked_as_land(real_fixtures, name, city):
-    """Gate F: city coordinates in GEBCO are on land -> honest insufficient_data."""
+def test_real_gazetteer_city_points_are_snapped_to_sea_with_disclosure(real_fixtures, name, city):
+    """C1: real city points on land move to the nearest sea cell within 15 km and say so."""
     out = tools.compute_route(start=city, end={"lat": 15.30, "lon": 73.80}, time=WHEN)
     assert contract_errors("RouteOutput", out) == []
-    assert out["status"] == "insufficient_data" and out["path"] is None
-    assert "start point is on land" in out["reason"]
-    assert DRAFT_NOTE in out["limitations"]
+    assert out["status"] == "ok", (name, out["reason"])
+    assert out["path"] is not None
+    first = out["path"]["coordinates"][0]
+    moved = (first[1], first[0])
+    original = (city["lat"], city["lon"])
+    assert moved != pytest.approx(original)
+    dist = float(haversine_km(original[0], original[1], moved[0], moved[1]))
+    assert 0.0 < dist <= 15.0
+    grid = GebcoConnector().load()
+    assert grid is not None
+    lat_edges, lon_edges = _edges(grid.lats), _edges(grid.lons)
+    cell = _point_cell(moved[0], moved[1], lat_edges, lon_edges)
+    assert cell is not None and grid.elevation[cell] < 0.0
+    zones = load_zones(REAL_DATA / "geofences" / "zones.geojson")
+    assert not any(z.geometry.intersects(Point(moved[1], moved[0])) for z in zones)
+    for text in (out["reason"], " ".join(out["limitations"])):
+        assert f"({original[0]:.4f}, {original[1]:.4f})" in text
+        assert f"({moved[0]:.4f}, {moved[1]:.4f})" in text
+        assert f"{dist:.2f} km away" in text
+        assert "not an official harbour or departure point" in text
+    assert DRAFT_NOTE in out["reason"] and DRAFT_NOTE in out["limitations"]
     assert out["disclaimer"] == DISCLAIMER
+    assert out["cost_breakdown"]["current_penalty"] == 0.0
+
+
+@pytest.mark.parametrize("label,query,start,city_end", [
+    ("Mumbai-Goa", "Route from Mumbai to Goa tomorrow 6 AM",
+     ("Mumbai", {"lat": 18.94, "lon": 72.83}),
+     ("Goa", {"lat": 15.30, "lon": 73.90})),
+    ("Mumbai-Ratnagiri", "Route from Mumbai to Ratnagiri tomorrow 6 AM",
+     ("Mumbai", {"lat": 18.94, "lon": 72.83}),
+     ("Ratnagiri", {"lat": 16.99, "lon": 73.30})),
+], ids=["Mumbai-Goa", "Mumbai-Ratnagiri"])
+def test_real_chat_city_routes_snap_zero_crossings_deterministic_under_3s(
+        real_fixtures, monkeypatch, label, query, start, city_end):
+    """C1: real chat city routes return snapped paths with zero land/zone crossings."""
+    _activate(REAL_DATA, monkeypatch)
+    monkeypatch.setattr(settings, "demo_now_ist", integration_demo_now_ist())
+    # Warm the process caches once (steady-state target is < 3 s; cold first tool call is also < 3 s).
+    tools.compute_route(start={"lat": 18.93, "lon": 72.78}, end={"lat": 15.30, "lon": 73.80}, time=WHEN)
+    t0 = time.perf_counter()
+    resp = asyncio.run(handle_query(QueryRequest(query=query, language="en")))
+    elapsed = time.perf_counter() - t0
+    data = json.loads(resp.model_dump_json())
+    route_layers = [layer for layer in data["map_layers"] if layer.get("type") == "route"]
+    assert len(route_layers) == 1
+    route = route_layers[0]["data"]
+    assert contract_errors("RouteOutput", route) == []
+    assert route["status"] == "ok", (label, route["reason"])
+    assert route["path"] is not None and len(route["path"]["coordinates"]) >= 2
+    assert route["disclaimer"] == DISCLAIMER and DRAFT_NOTE in " ".join(route["limitations"])
+    assert elapsed < 3.0, f"{label} chat route took {elapsed:.2f}s"
+
+    coords = route["path"]["coordinates"]
+    endpoints = [(start[0], start[1], (coords[0][1], coords[0][0])),
+                 (city_end[0], city_end[1], (coords[-1][1], coords[-1][0]))]
+    grid = GebcoConnector().load()
+    assert grid is not None
+    lat_edges, lon_edges = _edges(grid.lats), _edges(grid.lons)
+    zones = load_zones(REAL_DATA / "geofences" / "zones.geojson")
+    reason_text = route["reason"]
+    limits_text = " ".join(route["limitations"])
+    for name, city, reached in endpoints:
+        original = (city["lat"], city["lon"])
+        orig_cell = _point_cell(original[0], original[1], lat_edges, lon_edges)
+        assert orig_cell is not None
+        if grid.elevation[orig_cell] >= 0.0:
+            assert reached != pytest.approx(original)
+            dist = float(haversine_km(original[0], original[1], reached[0], reached[1]))
+            assert 0.0 < dist <= 15.0
+            cell = _point_cell(reached[0], reached[1], lat_edges, lon_edges)
+            assert cell is not None and grid.elevation[cell] < 0.0
+            assert not any(z.geometry.intersects(Point(reached[1], reached[0])) for z in zones)
+            for text in (reason_text, limits_text):
+                assert f"({original[0]:.4f}, {original[1]:.4f})" in text
+                assert f"({reached[0]:.4f}, {reached[1]:.4f})" in text
+                assert f"{dist:.2f} km away" in text
+                assert "not an official harbour or departure point" in text
+        else:
+            assert reached == pytest.approx(original)
+
+    pts = [(c[1], c[0]) for c in coords]
+    land_crossings = [
+        (a, b) for a, b in zip(pts[:-1], pts[1:])
+        if _segment_hits_land(a[0], a[1], b[0], b[1], lat_edges, lon_edges, grid.elevation)
+    ]
+    assert land_crossings == [], f"{label} crossed land cells"
+    active, _ = split_by_time(zones, parse_ist(route["inputs_used"]["time"]))
+    assert len(active) == 128
+    assert violating_segments(active, pts) == [], f"{label} crossed active zones"
+
+    # Determinism: the same route call from the chat layer inputs matches the chat layer.
+    direct = tools.compute_route(**route["inputs_used"])
+    a, b = copy.deepcopy(route), copy.deepcopy(direct)
+    assert a["status"] == "ok" and b["status"] == "ok"
+    a.pop("computed_at"), b.pop("computed_at")
+    assert a == b

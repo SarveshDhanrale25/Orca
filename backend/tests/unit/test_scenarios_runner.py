@@ -59,6 +59,10 @@ def test_scenario_yaml_covers_risk_warnings_zones_route_and_pfz():
     assert "warnings_active" in cases["warnings-mumbai-tomorrow-6am"]["expected"]
     assert cases["zone-goa-area-a-verified"]["tool"] == "check_geofence"
     assert cases["route-mumbai-goa-offshore"]["tool"] == "compute_route"
+    assert cases["route-mumbai-goa"]["expected"]["route_status"] == "ok"
+    assert cases["route-mumbai-goa"]["expected"]["route_path_present"] is True
+    assert "not an official harbour or departure point" in " ".join(
+        cases["route-mumbai-goa"]["expected"]["route_reason_contains"])
     assert cases["pfz-mumbai-tomorrow-6am"]["expected"]["pfz_feature_count"] == 0
 
 

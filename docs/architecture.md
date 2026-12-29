@@ -349,9 +349,13 @@ input returns `status: error`. Research is kept in `docs/agent_reports/W3.md`.
   land/zone checks include the exact endpoints, conservative buffered zones and
   a final re-check of every returned segment against GEBCO land rectangles and
   original zone geometries. Start/end on land or in an active zone, or an
-  unreachable route, returns `insufficient_data` with no path. Severe wave/wind
-  path cells or an active official warning for the area are stated first in
-  `reason` and `limitations`.
+  unreachable route, returns `insufficient_data` with no path. **C1 (approved
+  29 Dec 2026):** a start/end point on land is moved to the nearest GEBCO sea
+  cell outside every loaded zone within 15 km; original point, moved point and
+  distance are disclosed in `reason` and `limitations` with the label "not an
+  official harbour or departure point", and no sea cell within 15 km still
+  returns `insufficient_data`. Severe wave/wind path cells or an active official
+  warning for the area are stated first in `reason` and `limitations`.
 - **PFZ policy (Gate E Option A, W3):** no scoring engine; valid requests return
   `insufficient_data`, no cells, low confidence and the official INCOIS link.
   An empty PFZ layer is explicitly not a statement that there are no fish.
@@ -461,8 +465,10 @@ so `docker-compose.yml` disables the inherited healthcheck for them.
   coastal features; GEBCO explicitly warns against navigation use, and every
   route says it is not checked against vessel draft, reefs or official nautical
   charts. City gazetteer coordinates such as Mumbai and Ratnagiri are on land in
-  GEBCO, so chat routes starting/ending there honestly return `insufficient_data`
-  unless approved offshore/harbour coordinates are used. Wave/wind penalties
+  GEBCO; since C1 (29 Dec 2026) route endpoints there move at most 15 km to the
+  nearest GEBCO sea cell outside every loaded zone and disclose the original
+  point, moved point, distance and "not an official harbour or departure point"
+  (no sea cell within 15 km still returns `insufficient_data`). Wave/wind penalties
   use the PROPOSED risk bands and nearest valid grid values (missing data makes
   the route `partial`); route warnings are matched by place-name text at the
   start point only, not by mapped warning polygons. The edge hazard convention is

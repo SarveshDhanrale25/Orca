@@ -39,11 +39,18 @@ import numpy as np
 import shapely
 from shapely.geometry import LineString
 
+from app.engines.distance_engine import DEGREE_KM
 from app.engines.geofence_engine import violating_segments
 from app.processing.point_extractor import haversine_km
 
 # Eight connected grid moves, in a fixed deterministic order.
 _MOVES = ((-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (-1, 1), (1, -1), (1, 1))
+
+# C1 (approved 29 Dec 2026): a route endpoint on land may move to the nearest
+# GEBCO sea cell outside every loaded zone, at most 15 km from the original
+# point. This is a display/usage convenience only; it is not an official
+# harbour, departure point or safe depth and every other Gate F check still runs.
+ENDPOINT_SNAP_MAX_KM = 15.0
 
 # Connection search around the exact start/end point. Gate F does not define a
 # snap radius; this only bridges an exact coordinate to the nearest usable grid
@@ -281,6 +288,87 @@ def _has_zone_at_point(zones, lat, lon) -> list:
         if geom is not None and shapely.intersects_xy(geom, lon, lat):
             hits.append(z)
     return hits
+
+
+def snap_land_endpoint(lat, lon, lats, lons, elevation, zones=(), *,
+                       max_km: float = ENDPOINT_SNAP_MAX_KM) -> dict:
+    """Move a land endpoint to the nearest GEBCO sea cell outside every zone (C1).
+
+    Only a point whose GEBCO cell is land/unknown (elevation >= 0 m or not
+    finite) is moved. A point on water or outside the grid is returned unchanged
+    so the normal Gate F checks and messages still apply. Candidate cells are
+    finite sea cells (elevation < 0 m) whose centre is not inside or touching
+    any zone passed in `zones` (all loaded zones, so a moved point never lands
+    on any zone). Distances are exact haversine kilometres from the original
+    point to the candidate cell centre; ties are broken deterministically by
+    (lat index, lon index). `max_km` is the approved 15 km C1 limit.
+    """
+    lat_arr, lon_arr, elev = _validated_grid(lats, lons, elevation)
+    lat_f, lon_f = float(lat), float(lon)
+    if not (math.isfinite(lat_f) and math.isfinite(lon_f)
+            and -90.0 <= lat_f <= 90.0 and -180.0 <= lon_f <= 180.0):
+        raise ValueError("point must be finite coordinates in valid ranges")
+    max_km_f = float(max_km)
+    if not math.isfinite(max_km_f) or max_km_f <= 0.0:
+        raise ValueError("max_km must be a positive finite number")
+
+    original = (lat_f, lon_f)
+    unchanged = {"original": original, "point": original, "moved": False,
+                 "distance_km": 0.0, "code": None}
+    lat_edges, lon_edges = _edges(lat_arr), _edges(lon_arr)
+    cell = _point_cell(lat_f, lon_f, lat_edges, lon_edges)
+    if cell is None:
+        return {**unchanged, "code": "outside_grid"}
+    here = float(elev[cell])
+    if math.isfinite(here) and here < 0.0:
+        return unchanged
+    no_sea = {"original": original, "point": None, "moved": False,
+              "distance_km": None, "code": "no_sea_within_range"}
+
+    lat_step = float(np.median(np.abs(np.diff(lat_arr)))) if lat_arr.size > 1 else 0.0
+    lon_step = float(np.median(np.abs(np.diff(lon_arr)))) if lon_arr.size > 1 else 0.0
+    pad_lat = max_km_f / DEGREE_KM + lat_step
+    max_abs_lat = float(min(89.0, abs(lat_f) + max_km_f / DEGREE_KM))
+    cos_min = max(math.cos(math.radians(max_abs_lat)), 1e-6)
+    pad_lon = max_km_f / (DEGREE_KM * cos_min) + lon_step
+    i0 = int(np.searchsorted(lat_arr, lat_f - pad_lat, side="left"))
+    i1 = int(np.searchsorted(lat_arr, lat_f + pad_lat, side="right"))
+    j0 = int(np.searchsorted(lon_arr, lon_f - pad_lon, side="left"))
+    j1 = int(np.searchsorted(lon_arr, lon_f + pad_lon, side="right"))
+    if i0 >= i1 or j0 >= j1:
+        return no_sea
+
+    sub = elev[i0:i1, j0:j1]
+    ii, jj = np.nonzero(np.isfinite(sub) & (sub < 0.0))
+    if ii.size == 0:
+        return no_sea
+    gi = ii + i0
+    gj = jj + j0
+    cand_lat = lat_arr[gi]
+    cand_lon = lon_arr[gj]
+    dist = np.asarray(haversine_km(lat_f, lon_f, cand_lat, cand_lon), dtype="float64")
+    keep = dist <= max_km_f
+
+    zone_geoms = _active_zone_geometries(zones)
+    zone_union = _zone_union(zone_geoms)
+    if zone_union is not None and not zone_union.is_empty:
+        inside = np.asarray(shapely.intersects_xy(zone_union, cand_lon, cand_lat), dtype=bool)
+        if inside.shape != keep.shape:
+            inside = np.broadcast_to(inside, keep.shape)
+        keep &= ~inside
+    if not keep.any():
+        return no_sea
+
+    valid = np.nonzero(keep)[0]
+    # Deterministic tie-break: shortest haversine distance, then grid indices.
+    order = np.lexsort((gj[valid], gi[valid], dist[valid]))
+    pick = int(valid[int(order[0])])
+    moved = (float(cand_lat[pick]), float(cand_lon[pick]))
+    moved_km = float(dist[pick])
+    if not (moved_km <= max_km_f):
+        return no_sea
+    return {"original": original, "point": moved, "moved": True,
+            "distance_km": moved_km, "code": None}
 
 
 def _connection_candidates(lat_exact, lon_exact, cell, allowed_flat, zone_union_orig,

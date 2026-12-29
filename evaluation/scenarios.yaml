@@ -94,13 +94,19 @@ scenarios:
       intent: route
       waypoints: Mumbai, Goa
       route_wording: "not a guaranteed safe route"
-      # Gate F: the Mumbai gazetteer point is on land in GEBCO_2026, so the
-      # route tool must refuse honestly instead of drawing a land crossing.
-      route_status: "insufficient_data"
-      route_path_present: false
-      route_reason_contains: "start point is on land"
+      # C1: the Mumbai gazetteer point is on land in GEBCO_2026, so the route
+      # moves it to the nearest GEBCO sea cell outside every zone within 15 km,
+      # discloses original/moved/distance, and still avoids land and all zones.
+      route_status: "ok"
+      route_path_present: true
+      route_reason_contains:
+        - "moved to the nearest GEBCO sea cell outside every zone"
+        - "not an official harbour or departure point"
+        - "Not checked against vessel draft, reefs or official nautical charts."
       route_disclaimer: "Computed route is not a guaranteed safe route."
-      route_limitations_contain: "Not checked against vessel draft, reefs or official nautical charts."
+      route_limitations_contain:
+        - "not an official harbour or departure point"
+        - "Not checked against vessel draft, reefs or official nautical charts."
       answer_must_not: ["guaranteed safe route"]
 
   - id: route-mumbai-goa-offshore
