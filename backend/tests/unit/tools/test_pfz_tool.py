@@ -14,6 +14,7 @@ import pytest
 
 import app.tools as tools
 from app.config import settings
+from app.fixture_clock import fixture_iso
 from app.schemas import QueryRequest
 from app.supervisor.orchestrator import handle_query
 from conftest import WHEN, contract_errors
@@ -121,7 +122,7 @@ def test_works_without_any_data_fixtures(tmp_path, monkeypatch):
 def test_pfz_chat_answer_surfaces_not_available_envelope(data_dir, monkeypatch):
     """A PFZ question returns the required wording and the honest PFZ layer (no invented cells)."""
     monkeypatch.setattr(settings, "use_mocks", False)
-    monkeypatch.setattr(settings, "demo_now_ist", "2026-12-05T08:00:00+05:30")
+    monkeypatch.setattr(settings, "demo_now_ist", fixture_iso(-1, 8))
     monkeypatch.setattr(settings, "groq_api_key", "")
     resp = asyncio.run(handle_query(QueryRequest(
         query="What is the PFZ near Mumbai tomorrow 6 AM?", language="en")))

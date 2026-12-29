@@ -15,6 +15,7 @@ import pytest
 import yaml
 
 from app.config import settings
+from app.fixture_clock import fixture_iso, scenario_demo_now_ist
 from app.schemas import Evidence, FinalResponse
 
 REPO = Path(__file__).resolve().parents[3]
@@ -59,6 +60,24 @@ def test_scenario_yaml_covers_risk_warnings_zones_route_and_pfz():
     assert cases["zone-goa-area-a-verified"]["tool"] == "check_geofence"
     assert cases["route-mumbai-goa-offshore"]["tool"] == "compute_route"
     assert cases["pfz-mumbai-tomorrow-6am"]["expected"]["pfz_feature_count"] == 0
+
+
+def test_scenario_and_runner_clock_come_from_one_setting(runner):
+    """C4: scenario clock/tool time derive from evaluation/fixture_clock.yaml."""
+    doc = yaml.safe_load(SCENARIO_YAML.read_text(encoding="utf-8"))
+    cases = {c["id"]: c for c in doc["scenarios"]}
+    assert runner.DEFAULT_DEMO_NOW == scenario_demo_now_ist()
+    assert "2026-" not in str(cases["route-mumbai-goa-offshore"]["args"]["time"])
+    old = settings.demo_now_ist
+    try:
+        settings.demo_now_ist = scenario_demo_now_ist()
+        assert runner._resolve_time_arg(cases["route-mumbai-goa-offshore"]["args"]["time"]) == fixture_iso(1, 6)
+        # explicit ISO times pass through unchanged; unparseable phrases fail loudly
+        assert runner._resolve_time_arg(fixture_iso(1, 6)) == fixture_iso(1, 6)
+        with pytest.raises(ValueError, match="cannot resolve scenario time"):
+            runner._resolve_time_arg("next blue moon")
+    finally:
+        settings.demo_now_ist = old
 
 
 def test_tool_scenario_checks_verified_goa_zone(runner, real_geofences):
@@ -122,7 +141,7 @@ def test_chat_checks_read_route_pfz_risk_warnings_and_evidence(runner, monkeypat
                 {"type": "pfz", "name": "PFZ", "data": pfz_data},
             ],
             evidence=[Evidence(evidence_id="ev_1", source="NDMA SACHET public alerts",
-                               timestamp="2026-12-07T06:00:00+05:30", freshness="unknown",
+                               timestamp=fixture_iso(1, 6), freshness="unknown",
                                is_fixture=True)],
             caveats=["Routes are not a guaranteed safe route."],
         )

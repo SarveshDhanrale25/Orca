@@ -30,6 +30,7 @@ from app.connectors.gebco_connector import GebcoConnector
 from app.engines.distance_engine import km_to_nm
 from app.engines.geofence_engine import load_zones, split_by_time, violating_segments
 from app.engines.route_astar import _edges, _segment_hits_land
+from app.fixture_clock import fixture_iso
 from app.processing.normaliser import parse_ist
 from app.schemas import QueryRequest
 from app.supervisor.orchestrator import handle_query
@@ -61,7 +62,7 @@ def _activate(path: Path, monkeypatch) -> None:
 
 
 def _warnings_empty_but_alive(path: Path) -> None:
-    make_warnings(path / "fixtures" / "warnings", [], newest="2026-12-06T09:00:00+05:30")
+    make_warnings(path / "fixtures" / "warnings", [], newest=fixture_iso(0, 9))
 
 
 @pytest.fixture
@@ -420,7 +421,7 @@ def test_route_chat_answer_and_map_layer_end_to_end(tmp_path, monkeypatch):
     full_route_dataset(tmp_path)          # all-water synthetic grid covers Mumbai and Goa
     _warnings_empty_but_alive(tmp_path)
     _activate(tmp_path, monkeypatch)
-    monkeypatch.setattr(settings, "demo_now_ist", "2026-12-05T08:00:00+05:30")
+    monkeypatch.setattr(settings, "demo_now_ist", fixture_iso(-1, 8))
     resp = asyncio.run(handle_query(QueryRequest(
         query="Route from Mumbai to Goa tomorrow 6 AM", language="en")))
     data = json.loads(resp.model_dump_json())

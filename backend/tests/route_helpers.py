@@ -15,9 +15,10 @@ import numpy as np
 import xarray as xr
 
 from app.catalog.source_registry import GEBCO_FIXTURE_FILE
+from app.fixture_clock import fixture_iso, fixture_start_utc
 
 IST = timezone(timedelta(hours=5, minutes=30))
-T0 = datetime(2026, 12, 6, 0, 0, tzinfo=timezone.utc)
+T0 = fixture_start_utc()
 
 
 def make_gebco(dirpath: Path, lats: np.ndarray, lons: np.ndarray, elevation: np.ndarray,
@@ -53,7 +54,7 @@ def make_gebco(dirpath: Path, lats: np.ndarray, lons: np.ndarray, elevation: np.
         "warning": "The data in this test grid must not be used for navigation.",
         "license": "public domain",
         "source_url": "https://www.gebco.net/",
-        "retrieved_at_ist": "2026-12-06T00:00:00+05:30",
+        "retrieved_at_ist": fixture_iso(0, 0),
     }
     if metadata:
         meta.update(metadata)
@@ -154,10 +155,12 @@ def make_waves(dirpath: Path, lats: np.ndarray, lons: np.ndarray, times: list[da
 
 def make_wind(dirpath: Path, lats: np.ndarray, lons: np.ndarray, times: list[datetime],
               wind_ms: float | np.ndarray = 5.0, *,
-              fetched_at_utc: str = "2026-12-05T06:00:00") -> Path:
+              fetched_at_utc: str | None = None) -> Path:
     """Write an Open-Meteo-shaped grid.json at the given point grid."""
     out = dirpath / "fixtures" / "open_meteo"
     out.mkdir(parents=True, exist_ok=True)
+    if fetched_at_utc is None:
+        fetched_at_utc = (T0 - timedelta(hours=18)).strftime("%Y-%m-%dT%H:%M:%S")
     time_labels = [x.replace(tzinfo=None).strftime("%Y-%m-%dT%H:%M") for x in times]
     lats = np.asarray(lats, dtype="float64")
     lons = np.asarray(lons, dtype="float64")
@@ -220,7 +223,7 @@ def full_route_dataset(dirpath: Path, *, n: int = 41,
         out = dirpath / "fixtures" / "warnings"
         out.mkdir(parents=True, exist_ok=True)
         payload = {
-            "fetched_at_ist": "2026-12-06T10:00:00+05:30",
+            "fetched_at_ist": fixture_iso(0, 10),
             "feed_url": "https://sachet.ndma.gov.in/cap_public_website/rss/rss_india.xml",
             "items_seen": len(alerts),
             "newest_alert_sent": newest,

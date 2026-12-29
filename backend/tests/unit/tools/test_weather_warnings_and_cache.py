@@ -3,27 +3,28 @@ import json
 import app.tools as tools
 from app import cache
 from app.config import settings
+from app.fixture_clock import fixture_iso
 from conftest import ROOT, WHEN, alert, contract_errors, make_warnings
 
-WN = "2026-12-06T11:30:00+05:30"
+WN = WHEN
 
 
 def test_weather_ok_when_forecast_and_warnings_are_both_checked(data_dir):
-    make_warnings(data_dir / "fixtures" / "warnings", [], newest="2026-12-06T09:00:00+05:30")
+    make_warnings(data_dir / "fixtures" / "warnings", [], newest=fixture_iso(0, 9))
     out = tools.get_weather_hazards(lat=18.5, lon=72.0, time=WHEN)
     assert contract_errors("WeatherHazardsOutput", out) == []
     assert out["status"] == "ok" and out["active_warnings"] == [] and len(out["evidence"]) == 2
 
 
 def test_active_warning_is_returned_in_the_contract_shape(data_dir):
-    make_warnings(data_dir / "fixtures" / "warnings", [alert(effective="2026-12-06T00:00:00+05:30")])
+    make_warnings(data_dir / "fixtures" / "warnings", [alert(effective=fixture_iso(0, 0))])
     out = tools.get_weather_hazards(lat=18.5, lon=72.0, time=WHEN)
     assert contract_errors("WeatherHazardsOutput", out) == []
     assert out["active_warnings"][0]["issuer"] == "IMD" and out["active_warnings"][0]["severity"] == "watch"
 
 
 def test_warnings_are_returned_even_if_weather_values_are_missing(data_dir):
-    make_warnings(data_dir / "fixtures" / "warnings", [alert(effective="2026-12-06T00:00:00+05:30")])
+    make_warnings(data_dir / "fixtures" / "warnings", [alert(effective=fixture_iso(0, 0))])
     out = tools.get_weather_hazards(lat=10.0, lon=72.0, time=WHEN)          # outside the Open-Meteo grid
     assert contract_errors("WeatherHazardsOutput", out) == []
     assert out["status"] == "partial" and len(out["active_warnings"]) == 1

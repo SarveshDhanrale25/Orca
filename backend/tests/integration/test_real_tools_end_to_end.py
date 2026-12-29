@@ -4,18 +4,20 @@ import asyncio
 import json
 
 from app.config import settings
+from app.fixture_clock import fixture_iso, fixture_ist, integration_demo_now_ist
 from app.schemas import QueryRequest
 from app.supervisor.orchestrator import handle_query
 
 
 def test_chat_question_through_real_tools(data_dir, monkeypatch):
     monkeypatch.setattr(settings, "use_mocks", False)
-    # demo clock: "now" = 2026-12-05 08:00 IST, so "tomorrow 6 AM" = 2026-12-06 06:00 IST (inside the data)
-    monkeypatch.setattr(settings, "demo_now_ist", "2026-12-05T08:00:00+05:30")
+    # demo clock: fixture start day - 1 at 08:00 IST, so "tomorrow 6 AM" = fixture start day 06:00 IST (inside the data)
+    monkeypatch.setattr(settings, "demo_now_ist", integration_demo_now_ist())
     resp = asyncio.run(handle_query(QueryRequest(query="Marine conditions near Mumbai tomorrow 6 AM")))
     data = json.loads(resp.model_dump_json())
     print(data["answer"]); print(data["caveats"])
-    assert "Near Mumbai at 06 Dec 2026, 06:00 IST" in data["answer"] and "waves 1.0 m, period 8.0 s" in data["answer"]
+    expected_when = fixture_ist(0, 6).strftime("%d %b %Y, %H:%M IST")
+    assert f"Near Mumbai at {expected_when}" in data["answer"] and "waves 1.0 m, period 8.0 s" in data["answer"]
     assert "wind 18.0 km/h (9.7 knots)" in data["answer"] and "visibility 9.4 km" in data["answer"]
     assert {e["source"] for e in data["evidence"]} == {"Copernicus Marine Service (CMEMS)", "Open-Meteo"}
     assert all(e["is_fixture"] for e in data["evidence"])
@@ -26,10 +28,10 @@ def test_chat_question_through_real_tools(data_dir, monkeypatch):
 def test_official_warning_reaches_the_user_through_the_chat(data_dir, monkeypatch):
     from conftest import alert, make_warnings
     monkeypatch.setattr(settings, "use_mocks", False)
-    monkeypatch.setattr(settings, "demo_now_ist", "2026-12-05T08:00:00+05:30")
+    monkeypatch.setattr(settings, "demo_now_ist", integration_demo_now_ist())
     make_warnings(data_dir / "fixtures" / "warnings",
-                  [alert(effective="2026-12-05T00:00:00+05:30", expires="2026-12-07T00:00:00+05:30")],
-                  fetched="2026-12-05T07:00:00+05:30")
+                  [alert(effective=fixture_iso(-1, 0), expires=fixture_iso(1, 0))],
+                  fetched=fixture_iso(-1, 7))
     resp = asyncio.run(handle_query(QueryRequest(query="Marine conditions near Mumbai tomorrow 6 AM")))
     assert resp.warnings and resp.warnings[0].source == "IMD" and resp.warnings[0].severity == "watch"
     assert "High waves" in resp.warnings[0].text

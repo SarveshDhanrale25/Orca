@@ -13,6 +13,7 @@ import pytest
 import app.tools as tools
 import app.tools.risk as risk_module
 from app.config import settings
+from app.fixture_clock import fixture_iso
 from app.schemas import QueryRequest
 from app.supervisor.orchestrator import handle_query
 from conftest import WHEN, alert, contract_errors, make_warnings
@@ -24,8 +25,8 @@ def checked_warnings(data_dir, alerts=None):
     """Write a fresh fixture warning list so weather status can be ok."""
     make_warnings(data_dir / "fixtures" / "warnings",
                   alerts if alerts is not None else [],
-                  fetched="2026-12-06T10:00:00+05:30",
-                  newest="2026-12-06T09:00:00+05:30")
+                  fetched=fixture_iso(0, 10),
+                  newest=fixture_iso(0, 9))
 
 
 # ---------- contract validation for ok / partial / insufficient_data / error ----------
@@ -177,8 +178,8 @@ def test_evidence_is_deduped_by_evidence_id(data_dir, monkeypatch):
 def test_active_official_warning_raises_the_risk_and_is_recorded(data_dir):
     """An active official warning raises risk and records the override and warning evidence."""
     checked_warnings(data_dir, [alert(
-        identifier="IN-EXTREME-1", severity="Extreme", effective="2026-12-06T00:00:00+05:30",
-        expires="2026-12-08T00:00:00+05:30", sent="2026-12-06T09:00:00+05:30",
+        identifier="IN-EXTREME-1", severity="Extreme", effective=fixture_iso(0, 0),
+        expires=fixture_iso(2, 0), sent=fixture_iso(0, 9),
         headline="Cyclonic storm warning along the Konkan coast")])
     out = tools.compute_risk(lat=18.5, lon=72.0, time=WHEN)
     assert contract_errors("RiskOutput", out) == []
@@ -192,8 +193,8 @@ def test_active_official_warning_raises_the_risk_and_is_recorded(data_dir):
 def test_active_warning_without_any_factor_keeps_nulls_per_gate_a6(data_dir):
     """A warning with no usable factor keeps null risk per Gate A6 while evidence is kept."""
     checked_warnings(data_dir, [alert(
-        identifier="IN-EXTREME-2", severity="Extreme", effective="2026-12-06T00:00:00+05:30",
-        expires="2026-12-08T00:00:00+05:30", sent="2026-12-06T09:00:00+05:30",
+        identifier="IN-EXTREME-2", severity="Extreme", effective=fixture_iso(0, 0),
+        expires=fixture_iso(2, 0), sent=fixture_iso(0, 9),
         headline="Cyclonic storm warning along the Konkan coast")])
     out = tools.compute_risk(lat=18.5, lon=74.0, time=WHEN)
     assert contract_errors("RiskOutput", out) == []
@@ -209,11 +210,11 @@ def test_active_warning_without_any_factor_keeps_nulls_per_gate_a6(data_dir):
 def test_risk_question_through_handle_query_with_fixtures(data_dir, monkeypatch):
     """A risk question through B must carry risk, warning override, evidence and the model caveat."""
     checked_warnings(data_dir, [alert(
-        identifier="IN-EXTREME-RISK", severity="Extreme", effective="2026-12-06T00:00:00+05:30",
-        expires="2026-12-08T00:00:00+05:30", sent="2026-12-06T09:00:00+05:30",
+        identifier="IN-EXTREME-RISK", severity="Extreme", effective=fixture_iso(0, 0),
+        expires=fixture_iso(2, 0), sent=fixture_iso(0, 9),
         headline="Cyclonic storm warning along the Konkan coast")])
     monkeypatch.setattr(settings, "use_mocks", False)
-    monkeypatch.setattr(settings, "demo_now_ist", "2026-12-06T08:00:00+05:30")
+    monkeypatch.setattr(settings, "demo_now_ist", fixture_iso(0, 8))
     monkeypatch.setattr(settings, "groq_api_key", "")
     resp = asyncio.run(handle_query(QueryRequest(query="What is the risk near Mumbai tomorrow 6 AM?")))
     data = json.loads(resp.model_dump_json())
@@ -248,11 +249,11 @@ def test_pfz_and_route_questions_show_official_warnings_first(data_dir, monkeypa
     """F1b: pfz and route questions surface active official warnings before model output."""
     checked_warnings(data_dir, [alert(
         identifier=f"IN-EXTREME-{intent.upper()}", severity="Extreme",
-        effective="2026-12-06T00:00:00+05:30", expires="2026-12-08T00:00:00+05:30",
-        sent="2026-12-06T09:00:00+05:30",
+        effective=fixture_iso(0, 0), expires=fixture_iso(2, 0),
+        sent=fixture_iso(0, 9),
         headline="Cyclonic storm warning along the Konkan coast")])
     monkeypatch.setattr(settings, "use_mocks", False)
-    monkeypatch.setattr(settings, "demo_now_ist", "2026-12-06T08:00:00+05:30")
+    monkeypatch.setattr(settings, "demo_now_ist", fixture_iso(0, 8))
     monkeypatch.setattr(settings, "groq_api_key", "")
     resp = asyncio.run(handle_query(QueryRequest(query=query)))
     data = json.loads(resp.model_dump_json())

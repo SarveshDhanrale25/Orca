@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from app.connectors import sachet_connector as sc
+from app.fixture_clock import fixture_iso, snapshot_alert_count, snapshot_fetched_at_ist
 from app.processing.normaliser import parse_ist
 from conftest import alert, make_warnings
 
@@ -18,9 +19,10 @@ REAL = (Path(__file__).resolve().parents[2] / "data" / "sachet_himachal_avalanch
 CURATED = ROOT / "data" / "fixtures" / "warnings" / "curated.json"
 BULLETIN_TXT = Path(__file__).resolve().parents[2] / "data" / "imd_fisherman_2026-12-25.txt"
 MAUSAM_TXT = Path(__file__).resolve().parents[2] / "data" / "imd_fisherman_2026-09-09_mausam.txt"
-WHEN = parse_ist("2026-12-07T06:00:00+05:30")
+# C4: fixture/scenario test clocks derive from evaluation/fixture_clock.yaml.
+WHEN = parse_ist(fixture_iso(1, 6))
 IST = timezone(timedelta(hours=5, minutes=30))
-NOW = datetime(2026, 12, 6, 12, 0, tzinfo=IST)
+NOW = parse_ist(fixture_iso(0, 12))
 
 
 def test_real_cap_alert_is_parsed():
@@ -60,13 +62,13 @@ def test_relevant_active_alert_is_returned_with_contract_fields(data_dir):
     assert r.checked and len(r.alerts) == 1
     w = r.alerts[0]
     assert w["issuer"] == "IMD" and w["severity"] == "watch" and w["category"] == "high waves"
-    assert w["valid_from"] == "2026-12-06T08:00:00+05:30" and w["evidence_ids"] == [r.evidence["evidence_id"]]
+    assert w["valid_from"] == fixture_iso(0, 8) and w["evidence_ids"] == [r.evidence["evidence_id"]]
     assert r.evidence["source"]["source_id"] == "sachet_ndma" and r.evidence["is_fixture"] is True
 
 
 def test_expired_future_cancelled_and_test_alerts_are_not_shown(data_dir):
-    alerts = [alert("IN-1_1", expires="2026-12-07T00:00:00+05:30"),                       # already expired at WHEN
-              alert("IN-2_2", effective="2026-12-09T00:00:00+05:30", expires="2026-12-10T00:00:00+05:30"),
+    alerts = [alert("IN-1_1", expires=fixture_iso(1, 0)),                                 # already expired at WHEN
+              alert("IN-2_2", effective=fixture_iso(3, 0), expires=fixture_iso(4, 0)),
               alert("IN-3_3"), alert("IN-4_4", msg_type="Cancel", references=["IN-3_3"]),   # 3 is cancelled by 4
               alert("IN-5_5", status="Exercise")]
     assert _sample(data_dir, alerts).alerts == []
@@ -80,12 +82,12 @@ def test_severity_mapping(data_dir, sev, expected):
 def test_dead_feed_means_absence_is_not_confirmed(data_dir):
     r = _sample(data_dir, [], newest=None)
     assert not r.checked and any("no recent items" in n for n in r.notes) and r.evidence["confidence"] == "low"
-    old = _sample(data_dir, [alert(sent="2026-11-20T09:00:00+05:30")], newest="2026-11-20T09:00:00+05:30")
+    old = _sample(data_dir, [alert(sent=fixture_iso(-16, 9))], newest=fixture_iso(-16, 9))
     assert not old.checked
 
 
 def test_old_download_is_flagged_for_live_cache(data_dir):
-    make_warnings(data_dir / "processed" / "warnings", [alert()], fetched="2026-12-05T10:00:00+05:30")   # 26 h old at NOW
+    make_warnings(data_dir / "processed" / "warnings", [alert()], fetched=fixture_iso(-1, 10))   # 26 h old at NOW
     r = sc.SachetConnector().sample(18.9, 72.8, WHEN, now=NOW)
     assert not r.checked and r.evidence["freshness"]["status"] == "stale" and r.evidence["is_fixture"] is False
 
@@ -292,9 +294,10 @@ def test_refresh_warnings_accepts_html_feed_and_writes_atomically(tmp_path, monk
     assert not (tmp_path / "alerts.json.tmp").exists()
 
 
-def test_fixture_snapshot_has_80_alerts_and_none_for_our_coast():
+def test_fixture_snapshot_matches_clock_manifest_and_none_for_our_coast():
     snap = json.loads((ROOT / "data" / "fixtures" / "warnings" / "alerts.json").read_text(encoding="utf-8"))
-    assert snap["fetched_at_ist"] == "2026-12-14T13:24:09+05:30"
-    assert len(snap["alerts"]) == 80
+    # C4: refreshed snapshot expectations come from evaluation/fixture_clock.yaml.
+    assert snap["fetched_at_ist"] == snapshot_fetched_at_ist()
+    assert len(snap["alerts"]) == snapshot_alert_count()
     assert sum(1 for a in snap["alerts"] if sc.region_terms(a)) == 0
     assert {a["severity"] for a in snap["alerts"]} == {"Minor", "Moderate", "Severe"}

@@ -23,6 +23,7 @@ prompt §S1.3; gates and approved decisions are recorded here and in
 | W3 PFZ "not available" + `compute_pfz` | DONE | 28 Dec 2026 Option A implemented: `backend/app/tools/pfz.py`, 22 tests in `backend/tests/unit/tools/test_pfz_tool.py`, contract + chat tests green, scenarios 13/13; `docs/agent_reports/W3.md` | B-side visible reason/URL diff proposed, awaiting approval |
 | W4 scenarios + docs | DONE | 28 Dec 2026: 481 tests (+4 runner tests), scenarios 18/18 (+5 cases), docs/references.md filled, architecture/data_sources/geofence README updated, docs checks exit 0; `docs/agent_reports/W4.md` | User's five uncommitted files untouched, proposed diffs in W4 report |
 | W5 freeze/demo prep | DONE (28 Dec dry run; 11 Jan refresh pending user) | 28 Dec 2026: clean clone 481 tests/18 scenarios, compose down -v/up --build healthy 8010, real conditions/risk/route/PFZ queries, frontend tsc/next build, UI/browser + live-clock warning banner checks, internet-off and Redis-off drills passed; `docs/RELEASE_CHECKLIST.md` written | 11 Jan 2027 user refresh with own Copernicus credentials; update date-dependent test/scenario constants and rerun gate after refresh (checklist 4.3) |
+| C4 one fixture clock | DONE | 29 Dec 2026: `evaluation/fixture_clock.yaml` + `backend/app/fixture_clock.py` drive test/scenario clocks; 486 tests (+5), scenarios 18/18, compileall/pyflakes/docs/secrets/compose config+build green; `docs/agent_reports/C4.md` | 11 Jan refresh edits one manifest setting, then real refreshed expectations only |
 | W6 PostGIS | TODO | Only after W1-W5; ask before dropping if short | cut candidate |
 | T8 closing PR | TODO | | |
 
@@ -171,7 +172,11 @@ prompt §S1.3; gates and approved decisions are recorded here and in
   route/PFZ; frontend `tsc`/`next build`; browser UI + warning banner;
   internet-off and Redis-off drills passed. See
   `docs/RELEASE_CHECKLIST.md` and `docs/agent_reports/W5.md`.
-- Test history: T4 305 -> T5 356 -> W1 392 -> W3 413 -> W2 477 -> W4 481 -> W5 481.
+- C4 (29 Dec 2026) moved test/scenario clocks to one manifest
+  (`evaluation/fixture_clock.yaml`) via `backend/app/fixture_clock.py`, added 5
+  tests (**486 total**), kept scenarios 18/18, and verified the full gate on an
+  isolated C4 commit worktree; see `docs/agent_reports/C4.md`.
+- Test history: T4 305 -> T5 356 -> W1 392 -> W3 413 -> W2 477 -> W4 481 -> W5 481 -> C4 486.
 - The user's uncommitted edits (`.env.example`, `README.md`,
   `docs/demo_script.md`, and the 8010 parts of `docker-compose.yml` /
   `docs/api_guide.md`) are not committed by Developer A.

@@ -38,8 +38,10 @@ except ImportError:  # pragma: no cover
     yaml = None
 
 from app.config import settings  # noqa: E402
+from app.fixture_clock import scenario_demo_now_ist  # noqa: E402
 from app.i18n.translate import numbers_in  # noqa: E402
 from app.llm.tool_registry import call_tool  # noqa: E402
+from app.processing.normaliser import parse_ist  # noqa: E402
 from app.schemas import QueryRequest  # noqa: E402
 from app.supervisor.intent_parser import IST, parse_intent  # noqa: E402
 from app.supervisor.orchestrator import handle_query  # noqa: E402
@@ -58,7 +60,8 @@ PASS_MARKERS = (
 )
 ENGLISH_FALLBACK_MARKERS = ("Near ", "No data is available", "I can't answer yet", "Ocean data", "Weather data")
 
-DEFAULT_DEMO_NOW = "2026-12-06T08:00:00+05:30"
+# C4: one setting (evaluation/fixture_clock.yaml) drives the scenario clock.
+DEFAULT_DEMO_NOW = scenario_demo_now_ist()
 
 
 def _units_in(text: str) -> set[str]:
@@ -70,11 +73,25 @@ def _expected_time_iso(expected: str) -> str | None:
     m = re.search(r"(tomorrow|today)\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)", expected, re.I)
     if not m:
         return None
-    base = settings.demo_now_ist or datetime.now(IST).isoformat(timespec="seconds")
+    base = settings.demo_now_ist or DEFAULT_DEMO_NOW
     now = datetime.fromisoformat(base).astimezone(IST)
     day = now + timedelta(days=1 if m.group(1).lower() == "tomorrow" else 0)
     hour = int(m.group(2)) % 12 + (12 if m.group(4).lower() == "pm" else 0)
     return day.replace(hour=hour, minute=int(m.group(3) or 0), second=0, microsecond=0).isoformat(timespec="seconds")
+
+
+def _resolve_time_arg(value):
+    """Tool scenarios may use a fixture-relative time phrase ('tomorrow 6 AM IST')."""
+    if not isinstance(value, str):
+        return value
+    try:
+        parse_ist(value)
+        return value
+    except (TypeError, ValueError):
+        resolved = _expected_time_iso(value)
+        if resolved is None:
+            raise ValueError(f"cannot resolve scenario time {value!r} from the demo clock")
+        return resolved
 
 
 def _joined_terms(resp) -> str:
@@ -114,7 +131,7 @@ def _check_tool_scenario(case: dict) -> dict:
     """A direct A-tool scenario (e.g. geofence), for behaviour the chat intents
     do not expose yet. Same pass/fail report shape as a chat query scenario."""
     tool_name = str(case["tool"])
-    args = case.get("args", {}) or {}
+    args = dict(case.get("args", {}) or {})
     expected = case.get("expected", {}) or {}
     checks: list[dict] = []
 
@@ -122,6 +139,8 @@ def _check_tool_scenario(case: dict) -> dict:
         checks.append({"name": name, "passed": bool(ok), "detail": detail})
 
     try:
+        if "time" in args:
+            args["time"] = _resolve_time_arg(args["time"])
         out = call_tool(tool_name, **args)
     except Exception as exc:  # invalid args/tool must fail the check, not the runner
         out = {"error": f"{type(exc).__name__}: {exc}"}

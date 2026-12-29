@@ -108,7 +108,8 @@ scenarios:
     args:
       start: {lat: 18.93, lon: 72.78}
       end: {lat: 15.30, lon: 73.80}
-      time: "2026-12-07T06:00:00+05:30"
+      # C4: resolved from evaluation/fixture_clock.yaml via the scenario demo clock.
+      time: "tomorrow 6 AM IST"
     expected:
       status: "ok"
       path_present: true

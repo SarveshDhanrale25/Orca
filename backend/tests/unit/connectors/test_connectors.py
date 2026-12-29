@@ -4,10 +4,11 @@ from datetime import datetime
 from app.config import settings
 from app.connectors.copernicus_marine_connector import CopernicusMarineConnector
 from app.connectors.open_meteo_connector import OpenMeteoConnector
+from app.fixture_clock import fixture_iso, fixture_when_ist
 from app.processing.normaliser import parse_ist
 from conftest import WHEN, make_copernicus
 
-T = parse_ist(WHEN)          # 06:00 UTC Dec 6
+T = parse_ist(WHEN)          # 06:00 UTC on the fixture start day
 
 
 def test_waves_read_with_correct_mapping_and_ist_time(data_dir):
@@ -15,7 +16,7 @@ def test_waves_read_with_correct_mapping_and_ist_time(data_dir):
     assert g.available and g.values == {"wave_height_m": 1.2, "wave_period_s": 10.0,
                                         "wave_direction_deg": 225.0, "swell_height_m": 0.5}
     ev = g.evidence
-    assert ev["valid_at"] == "2026-12-06T11:30:00+05:30" and ev["is_fixture"] is True
+    assert ev["valid_at"] == fixture_when_ist() and ev["is_fixture"] is True
     assert ev["source"]["source_id"] == "copernicus_marine" and ev["freshness"]["status"] == "unknown"
     assert ev["coverage"]["status"] == "full" and ev["confidence"] == "medium"
     assert len(ev["checksum_sha256"]) == 64
@@ -45,8 +46,8 @@ def test_inland_point_is_unavailable_not_invented(data_dir):
 
 
 def test_time_outside_data_range_is_reported(data_dir):
-    g = CopernicusMarineConnector().sample("waves", 18.5, 72.0, parse_ist("2026-12-20T06:00:00+05:30"))
-    assert not g.available and "covers 2026-12-06T05:30:00+05:30" in g.notes[0]
+    g = CopernicusMarineConnector().sample("waves", 18.5, 72.0, parse_ist(fixture_iso(14, 6)))
+    assert not g.available and f"covers {fixture_iso(0, 5, 30)}" in g.notes[0]
 
 
 def test_prefetched_cache_wins_and_is_not_a_fixture(data_dir):
@@ -83,12 +84,12 @@ def test_open_meteo_values_and_visibility_in_km(data_dir):
                                         "rain_rate_mm_h": 0.2, "visibility_km": 9.38}
     ev = s.evidence
     assert ev["source"]["source_id"] == "open_meteo" and "CC BY 4.0" in ev["source"]["license"]
-    assert ev["valid_at"] == "2026-12-06T11:30:00+05:30" and ev["fetched_at"] == "2026-12-05T11:30:00+05:30"
+    assert ev["valid_at"] == fixture_when_ist() and ev["fetched_at"] == fixture_iso(-1, 11, 30)
 
 
 def test_open_meteo_outside_area_and_time(data_dir):
     assert not OpenMeteoConnector().sample(10.0, 72.0, T).available
-    s = OpenMeteoConnector().sample(18.5, 72.0, parse_ist("2026-12-20T06:00:00+05:30"))
+    s = OpenMeteoConnector().sample(18.5, 72.0, parse_ist(fixture_iso(14, 6)))
     assert not s.available and "covers" in s.notes[0]
 
 
