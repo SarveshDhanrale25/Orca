@@ -1,0 +1,157 @@
+# ORCA risk thresholds — PROPOSED policy built on official sea-state/wind classes.
+# Gate A approved by the user on 21 Dec 2026 (decisions A1-A8). The model label below
+# is mandatory in every RiskOutput: this is not an official IMD/INCOIS risk product.
+#
+# PROPOSED – requires validation (approved 21 Dec 2026):
+# - the point values (0/25/50/75),
+# - the max-of-points score,
+# - and the mapping from official classes to ORCA's low/moderate/high/severe
+# are ORCA policy choices, NOT IMD/INCOIS published risk thresholds.
+#
+# Sources (verified 20 Dec 2026):
+# 1. WMO Marine FAQ, "What is the Douglas scale and is it appropriate terminology?",
+#    https://community.wmo.int/node/36226 (updated 13 Oct 2026; cites WMO-No. 8,
+#    Part II Ch. 4): sea-state wave-height classes (Slight 0.5-1.25 m, Moderate
+#    1.25-2.5 m, Rough 2.5-4 m, Very rough 4-6 m, High 6-9 m, Very high 9-14 m,
+#    Phenomenal >14 m); swell-height classes (Low 0-2 m, Moderate 2-4 m,
+#    Heavy >4 m); and the boundary rule: the exact bounding height belongs to
+#    the lower category ("a sea of four meters is described as rough").
+# 2. IMD "Terms and terminologies", 17 Sep 2026,
+#    https://nwp.imd.gov.in/mme/fdp-bob/Terms_Terminologies_17Sep2026.pdf:
+#    p.1 §2 cyclone classes (Low Pressure Area <17 kt; Depression 17-27 kt;
+#    Deep Depression 28-33 kt; Cyclonic Storm 34-47 kt...), p.2 §6 high waves,
+#    p.3 §10 wind speed.
+# 3. IMD "Cyclone Warning in India: Standard Operation Procedure",
+#    https://mausam.imd.gov.in/imd_latest/contents/pdf/cyclone_sop.pdf,
+#    p.32 Table 1.3 "Marine impact of cyclonic disturbances": Depression/Deep
+#    Depression -> fishermen advised not to venture into the open seas;
+#    Cyclonic Storm and above -> total suspension of fishing operations.
+# 4. INCOIS High Wind Wave Alert criteria (3.0-3.5 m Alert, >3.5 m Warning),
+#    SECONDARY source: Dr T.M. Balakrishnan Nair (INCOIS), "Societal applications
+#    of S2S Predictions for Ocean and Coasts", slide 7,
+#    https://tropmet.res.in/erpas/s2s/presentation/Balakrishnan.pdf. Marked
+#    secondary per Gate A A7; replace with an official INCOIS web page if found.
+#    The live official INCOIS advisories page (https://incois.gov.in/site/services/hwa.jsp)
+#    was checked 21 Dec 2026 but exposes alert text, not the threshold table.
+# 5. IMD press release 14 Nov 2026, https://internal.imd.gov.in/press_release/20261114_pr_5489.pdf,
+#    is 0 KB and returns HTTP 404 on the official index; it is NOT used (Gate A A8).
+#
+# Wind conversion: 1 kt = 1852 m / 3600 s exactly, so 1 m/s = 3600/1852 kt
+# = 1.9438444924406046 kt (field factor below is 1.9438444924406, 13 decimals).
+# Boundary rule: waves/swell upper bound belongs to the lower category (WMO);
+# wind bands are lower-bound inclusive (IMD: 17 kt is already a depression).
+# Wind lower-bound tolerance (1e-6 kt) only absorbs binary-float / 6-decimal
+# boundary notation; it is far below any physical or display precision and no
+# value is rounded in the engine.
+
+model_label: "Proposed risk model - requires validation"
+
+score_to_level:
+  - {min: 0, level: low}       # 0-24
+  - {min: 25, level: moderate} # 25-49
+  - {min: 50, level: high}     # 50-74
+  - {min: 75, level: severe}   # 75-100
+
+factors:
+  wave_height_m:
+    source_group: conditions
+    unit: m
+    bounds: upper_inclusive
+    bands:
+      - max: 1.25
+        level: low
+        points: 0
+        text: "≤ 1.25 m"
+        classification: "WMO slight or lower"
+        source: "WMO Marine FAQ; IMD Terms (17 Sep 2026) p.2 §6"
+      - max: 2.5
+        level: moderate
+        points: 25
+        text: "> 1.25–2.5 m"
+        classification: "WMO moderate"
+        source: "WMO Marine FAQ; IMD Terms (17 Sep 2026) p.2 §6"
+      - max: 4.0
+        level: high
+        points: 50
+        text: "> 2.5–4.0 m"
+        classification: "WMO rough"
+        source: "WMO Marine FAQ; IMD Terms p.2 §6; INCOIS High Wind Wave Alert 3.0–3.5 m / Warning >3.5 m lies in this band (secondary)"
+      - max: null
+        level: severe
+        points: 75
+        text: "> 4.0 m"
+        classification: "WMO very rough and above"
+        source: "WMO Marine FAQ; IMD Terms p.2 §6; Gate A (21 Dec 2026) raised >4.0 m to severe for small fishing boats"
+
+  swell_height_m:
+    source_group: conditions
+    unit: m
+    bounds: upper_inclusive
+    bands:
+      - max: 2.0
+        level: low
+        points: 0
+        text: "≤ 2.0 m"
+        classification: "WMO low swell"
+        source: "WMO Marine FAQ (swell height classes)"
+      - max: 4.0
+        level: moderate
+        points: 25
+        text: "> 2.0–4.0 m"
+        classification: "WMO moderate swell"
+        source: "WMO Marine FAQ (swell height classes)"
+      - max: null
+        level: high
+        points: 50
+        text: "> 4.0 m"
+        classification: "WMO heavy swell"
+        source: "WMO Marine FAQ (swell height classes); Gate A A2 kept heavy swell as high"
+
+  # Contract variable is wind_speed_ms (m/s). The YAML key is wind_speed_kt because
+  # the official IMD classes are stated in knots; the engine converts the incoming
+  # m/s measurement to knots for band selection and preserves the original
+  # Measurement (m/s + evidence_ids) in RiskFactor.measurement.
+  wind_speed_kt:
+    source_group: hazards
+    source_variable: wind_speed_ms
+    source_unit: m/s
+    display_unit: m/s
+    bounds: lower_inclusive
+    convert_from: "m/s"
+    factor: 1.9438444924406   # 3600 / 1852 = knots per (m/s); Source: 1 kt = 1852/3600 m/s
+    boundary_tolerance: 0.000001  # kt; absorbs float rounding at inclusive lower bounds only
+    bands:
+      - max: 17
+        level: low
+        points: 0
+        text: "< 17 kt"
+        classification: "IMD low pressure area (< 31 kmph)"
+        source: "IMD Terms (17 Sep 2026) p.1 §2, p.3 §10"
+      - max: 28
+        level: moderate
+        points: 25
+        text: "17–< 28 kt"
+        classification: "IMD depression (17–27 kt)"
+        source: "IMD Terms p.1 §2; IMD Cyclone SOP p.32 Table 1.3"
+      - max: 34
+        level: high
+        points: 50
+        text: "28–< 34 kt"
+        classification: "IMD deep depression (28–33 kt)"
+        source: "IMD Terms p.1 §2; IMD Cyclone SOP p.32 Table 1.3"
+      - max: null
+        level: severe
+        points: 75
+        text: "≥ 34 kt"
+        classification: "IMD cyclonic storm and above (≥ 62 kmph)"
+        source: "IMD Terms p.1 §2; IMD Cyclone SOP p.32 Table 1.3"
+
+# Gate A A4: these variables are never scored because no official threshold was
+# adopted for them. They are listed in RiskOutput.limitations with
+# "<name> is not scored: no official threshold adopted." and never counted as zero.
+unscored:
+  - wave_period_s      # INCOIS swell-period >18 s is for swell period, not peak wave period
+  - wind_gust_ms       # IMD wind classes are for sustained wind, not gusts
+  - visibility_km      # no official marine visibility threshold found in reviewed sources
+  - rain_rate_mm_h     # IMD rainfall classes are cm per 24 h, not mm/h
+  - current_speed_ms   # no official threshold found in reviewed sources

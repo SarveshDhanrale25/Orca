@@ -12,6 +12,7 @@ from jsonschema import Draft202012Validator
 from referencing import Registry, Resource
 
 from app.config import settings
+from app.fixture_clock import fixture_iso, fixture_start_naive_utc, fixture_when_ist
 
 ROOT = Path(__file__).resolve().parents[2]
 _SCHEMAS = ROOT / "contracts" / "schemas"
@@ -20,7 +21,8 @@ _EN = json.loads((_SCHEMAS / "engine_io.schema.json").read_text(encoding="utf-8"
 _REG = Registry().with_resources([(_EV["$id"], Resource.from_contents(_EV)),
                                   (_EN["$id"], Resource.from_contents(_EN))])
 LAND_LON = 72.9          # everything east of this is land (NaN) in the synthetic grids
-T0 = datetime(2026, 12, 6, 0, 0)
+# C4: one setting (evaluation/fixture_clock.yaml) drives all fixture/scenario/test clocks.
+T0 = fixture_start_naive_utc()
 
 
 def contract_errors(def_name: str, doc: dict) -> list[str]:
@@ -87,7 +89,8 @@ def make_open_meteo(dirpath: Path):
                 "time": times, "wind_speed_10m": [5.0] * 48, "wind_gusts_10m": [7.0] * 48,
                 "wind_direction_10m": [270.0] * 48, "precipitation": [0.2] * 48, "visibility": [9380.0] * 48}})
     dirpath.mkdir(parents=True, exist_ok=True)
-    (dirpath / "grid.json").write_text(json.dumps({"fetched_at_utc": "2026-12-05T06:00:00", "points": pts}),
+    fetched_at_utc = (T0 - timedelta(hours=18)).strftime("%Y-%m-%dT%H:%M:%S")
+    (dirpath / "grid.json").write_text(json.dumps({"fetched_at_utc": fetched_at_utc, "points": pts}),
                                        encoding="utf-8")
 
 
@@ -101,10 +104,10 @@ def data_dir(tmp_path, monkeypatch):
     return tmp_path
 
 
-WHEN = "2026-12-06T11:30:00+05:30"        # = 06:00 UTC on Dec 6
+WHEN = fixture_when_ist()                  # = fixture start + 6 h (06:00 UTC on start day)
 
 
-def make_warnings(dirpath: Path, alerts: list, fetched: str = "2026-12-06T10:00:00+05:30", newest: str | None = "AUTO"):
+def make_warnings(dirpath: Path, alerts: list, fetched: str = fixture_iso(0, 10), newest: str | None = "AUTO"):
     """data/<fixtures|processed>/warnings/alerts.json with the same shape the refresh script writes."""
     if newest == "AUTO":
         newest = max((a["sent"] for a in alerts), default=None)
@@ -114,8 +117,34 @@ def make_warnings(dirpath: Path, alerts: list, fetched: str = "2026-12-06T10:00:
         "items_seen": len(alerts), "newest_alert_sent": newest, "alerts": alerts}), encoding="utf-8")
 
 
+def evidence(evidence_id="ev_test_0001", *, source_id="open_meteo", name="Open-Meteo",
+             variables=("wind_speed_ms",), freshness="fresh", coverage="full", coverage_note=None,
+             confidence="medium", is_fixture=False, reason="Model forecast for the requested cell.",
+             valid_at=WHEN, fetched_at=fixture_iso(0, 10)):
+    """A minimal evidence.schema.json-shaped dict for quality-gate tests (valid by default)."""
+    return {
+        "evidence_id": evidence_id,
+        "source": {"source_id": source_id, "name": name, "dataset_id": "test-dataset",
+                   "url": "https://open-meteo.com/", "license": "test fixture"},
+        "data_kind": "forecast",
+        "variables": list(variables),
+        "location": {"lat": 18.5, "lon": 72.0},
+        "issued_at": None,
+        "valid_at": valid_at,
+        "fetched_at": fetched_at,
+        "spatial_resolution_km": 9.0,
+        "freshness": {"status": freshness, "age_minutes": None if freshness in ("unknown", "fresh") else 900},
+        "coverage": {"status": coverage, "fraction": None, "note": coverage_note},
+        "confidence": confidence,
+        "is_fixture": is_fixture,
+        "checksum_sha256": None,
+        "warnings": [],
+        "reason": reason,
+    }
+
+
 def alert(identifier="IN-1_1", sender="IMD-Mumbai", event="High Waves", severity="Moderate", area="Raigad, Ratnagiri, Sindhudurg districts of Maharashtra",
-          effective="2026-12-06T08:00:00+05:30", expires="2026-12-08T08:00:00+05:30", sent="2026-12-06T09:00:00+05:30",
+          effective=fixture_iso(0, 8), expires=fixture_iso(2, 8), sent=fixture_iso(0, 9),
           msg_type="Alert", status="Actual", references=None, headline="High waves along the Konkan coast"):
     return {"identifier": identifier, "sender": sender, "sent": sent, "status": status, "msg_type": msg_type,
             "references": references or [], "event": event, "severity": severity, "urgency": "Expected",

@@ -1,0 +1,37 @@
+{
+  "file": "GEBCO_2026_n19.5_s14.5_w70.5_e74.5.nc",
+  "bytes": 2353590,
+  "sha256": "5dc9f9c8b3dc617435b2c0c82efe9e35406b039148e9a26508de48d2b39efa52",
+  "dataset": "GEBCO_2026 Grid (ice surface elevation version)",
+  "doi": "10.5285/4f68d5c7-45eb-f999-e063-7086abc036fa",
+  "version": "GEBCO_2026 (date_created 2026-04-17)",
+  "resolution_arcsec": 15,
+  "resolution_deg": 0.004166666666666667,
+  "requested_bounds": {
+    "north": 19.5,
+    "south": 14.5,
+    "west": 70.5,
+    "east": 74.5
+  },
+  "grid_shape": {
+    "lat": 1201,
+    "lon": 961
+  },
+  "lat_range": [
+    14.502083333333331,
+    19.50208333333333
+  ],
+  "lon_range": [
+    70.50208333333333,
+    74.50208333333333
+  ],
+  "elevation_min_m": -3527,
+  "elevation_max_m": 1436,
+  "source_url": "https://dap.ceda.ac.uk/thredds/ncss/grid/bodc/gebco/global/gebco_2026/ice_surface_elevation/netcdf/GEBCO_2026.nc?var=elevation&north=19.5&south=14.5&west=70.5&east=74.5&horizStride=1&accept=netcdf",
+  "official_archive": "CEDA (NERC Centre for Environmental Data Analysis) THREDDS/OPeNDAP for BODC/GEBCO",
+  "retrieved_at_ist": "2026-12-28T14:30:25+05:30",
+  "license": "The GEBCO Grid is placed in the public domain and may be used free of charge. Use of the GEBCO Grid indicates that the user accepts the conditions of use and disclaimer information: https://www.gebco.net/",
+  "attribution": "GEBCO through the Nippon Foundation-GEBCO Seabed 2030 Project",
+  "warning": "The data in the GEBCO_2026 Grid should not be used for navigation or any purpose relating to safety at sea.",
+  "source_metadata": "Original GEBCO_2026 global attributes preserved inside the NetCDF file."
+}

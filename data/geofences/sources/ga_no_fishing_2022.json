@@ -1,0 +1,44 @@
+{
+  "source_id": "goa_no_fishing_2022",
+  "order_ref": "DF/ENF/FSHNG-ZNE-NOTI/2022 dated 12 December 2022",
+  "gazette_ref": "Official Gazette of Goa, Series I No. 37 dated 15 December 2022, pp. 1191-1192",
+  "authority": "Government of Goa, Department of Fisheries",
+  "source_url": "https://fisheries.goa.gov.in/wp-content/uploads/2026/02/No-fishing-Zone-dated-15-12-2022.pdf",
+  "mirror_url": "https://www.goa.gov.in/wp-content/uploads/2024/08/No-fishing-Zone-dated-15-12-2022.pdf",
+  "legal_basis": "Section 4(1), Goa Marine Fishing Regulation Act, 1980 (Act 3 of 1981); supersedes Order ENF/FSH/15 dated 28-03-2002",
+  "datum_note": "The order prints coordinates in degrees and decimal minutes (0.01'); it does not state a datum. Stored as WGS-84 per the project rule in data/geofences/README.md rule 4.",
+  "prohibition": "Fishing by any means and by any fishing vessel including anchoring, with immediate effect; no expiry or season stated in the order. Each area is marked by four marker buoys; polygons are straight lines joining consecutive points.",
+  "applies_to": "all fishing vessels (fishing by any means and anchoring; Order DF/ENF/FSHNG-ZNE-NOTI/2022)",
+  "zones": [
+    {
+      "zone_id": "ga_no_fishing_area_a_2022",
+      "name": "Goa No-Fishing Zone - Area A (2022 order)",
+      "vertices": [
+        {"label": "a", "lat_deg": 15, "lat_min": 22.05, "lon_deg": 73, "lon_min": 48.05},
+        {"label": "b", "lat_deg": 15, "lat_min": 22.35, "lon_deg": 73, "lon_min": 48.05},
+        {"label": "c", "lat_deg": 15, "lat_min": 22.35, "lon_deg": 73, "lon_min": 48.35},
+        {"label": "d", "lat_deg": 15, "lat_min": 22.05, "lon_deg": 73, "lon_min": 48.35}
+      ]
+    },
+    {
+      "zone_id": "ga_no_fishing_area_b_2022",
+      "name": "Goa No-Fishing Zone - Area B (2022 order)",
+      "vertices": [
+        {"label": "e", "lat_deg": 15, "lat_min": 21.05, "lon_deg": 73, "lon_min": 48.55},
+        {"label": "f", "lat_deg": 15, "lat_min": 21.35, "lon_deg": 73, "lon_min": 48.55},
+        {"label": "g", "lat_deg": 15, "lat_min": 21.35, "lon_deg": 73, "lon_min": 48.85},
+        {"label": "h", "lat_deg": 15, "lat_min": 21.05, "lon_deg": 73, "lon_min": 48.85}
+      ]
+    },
+    {
+      "zone_id": "ga_no_fishing_area_c_2022",
+      "name": "Goa No-Fishing Zone - Area C (2022 order)",
+      "vertices": [
+        {"label": "j", "lat_deg": 15, "lat_min": 18.25, "lon_deg": 73, "lon_min": 41.55},
+        {"label": "k", "lat_deg": 15, "lat_min": 18.55, "lon_deg": 73, "lon_min": 41.55},
+        {"label": "l", "lat_deg": 15, "lat_min": 18.55, "lon_deg": 73, "lon_min": 41.85},
+        {"label": "m", "lat_deg": 15, "lat_min": 18.25, "lon_deg": 73, "lon_min": 41.85}
+      ]
+    }
+  ]
+}

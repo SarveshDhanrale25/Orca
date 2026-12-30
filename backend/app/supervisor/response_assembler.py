@@ -148,6 +148,25 @@ def _add_caveat(caveats: list[str], text: str) -> None:
         caveats.append(text)
 
 
+def _add_visible_reason_and_limits(caveats: list[str], res: dict) -> None:
+    """C2 (approved 29 Dec 2026): show tool reason and limitations in chat caveats.
+
+    Official warnings live in FinalResponse.warnings and are built before this
+    helper runs; the chat renders that separate block first. Only strings from
+    the tool result are added; nothing is invented or paraphrased.
+    """
+    if not isinstance(res, dict):
+        return
+    reason = res.get("reason")
+    if isinstance(reason, str) and reason:
+        _add_caveat(caveats, reason)
+    limits = res.get("limitations", [])
+    if isinstance(limits, list):
+        for lim in limits:
+            if isinstance(lim, str) and lim:
+                _add_caveat(caveats, lim)
+
+
 def assemble(intent: Intent, ocean: dict, weather: dict, lang: str,
               risk: dict | None = None, pfz: dict | None = None,
               route: dict | None = None) -> FinalResponse:
@@ -227,12 +246,14 @@ def assemble(intent: Intent, ocean: dict, weather: dict, lang: str,
                        "name": "PFZ suitability (suitability, not guarantee of fish presence)",
                        "data": pfz})
         _add_caveat(caveats, tr(lang, "caveat_pfz"))
+        _add_visible_reason_and_limits(caveats, pfz)
     if route is not None:
         # Route output (A* path). The required wording is a caveat.
         layers.append({"type": "route",
                        "name": "Route (not a guaranteed safe route)",
                        "data": route})
         _add_caveat(caveats, tr(lang, "caveat_route"))
+        _add_visible_reason_and_limits(caveats, route)
 
     resp_kwargs = dict(answer=answer, language=lang, warnings=warnings,
                        map_layers=layers, evidence=evidence, caveats=caveats)

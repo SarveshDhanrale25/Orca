@@ -1,0 +1,9 @@
+# Single source of truth for the frozen demo fixtures' clock and snapshot metadata.
+# For the 11 Jan 2027 refresh, edit ONLY this file:
+#   fixture_start_utc          = UTC start time of the refreshed Copernicus/Open-Meteo files
+#   snapshot_fetched_at_ist    = fetched_at_ist from the refreshed SACHET alerts.json
+#   snapshot_alert_count       = len(alerts) from the refreshed SACHET alerts.json
+# Scenarios, tests and docs coverage checks derive their clocks from this file.
+fixture_start_utc: "2026-12-06T00:00:00Z"
+snapshot_fetched_at_ist: "2026-12-14T13:24:09+05:30"
+snapshot_alert_count: 80

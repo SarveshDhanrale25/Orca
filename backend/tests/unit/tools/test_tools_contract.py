@@ -3,7 +3,7 @@ import json
 import pytest
 
 import app.tools as tools
-from conftest import WHEN, contract_errors, make_copernicus
+from conftest import WHEN, contract_errors
 
 
 def test_ocean_ok_matches_contract_and_values(data_dir):
@@ -72,14 +72,15 @@ def test_weather_outside_area_is_insufficient(data_dir):
     assert out["status"] == "insufficient_data" and contract_errors("WeatherHazardsOutput", out) == []
 
 
-@pytest.mark.parametrize("name,def_name,kw", [
-    ("compute_risk", "RiskOutput", dict(lat=18.5, lon=72.0, time=WHEN)),
-    ("compute_pfz", "PFZOutput", dict(bbox=[70.5, 14.5, 74.5, 19.5], time=WHEN)),
-    ("compute_route", "RouteOutput", dict(start={"lat": 18.9, "lon": 72.8}, end={"lat": 15.5, "lon": 73.8}, time=WHEN)),
-    ("run_quality_gate", "QualityGateOutput", dict(evidence_list=[]))])
-def test_stubs_are_valid_and_say_not_implemented(name, def_name, kw):
-    out = getattr(tools, name)(**kw)
-    assert contract_errors(def_name, out) == [] and out["status"] == "error" and out["function"] == name
+def test_route_tool_is_real_and_contract_valid_without_data(data_dir):
+    # compute_route is no longer a stub (W2, Gate F): its full behaviour is covered by
+    # test_route_tool.py and test_route_astar.py. With no GEBCO grid it must return
+    # an honest contract-valid insufficient_data envelope, not a stub error.
+    out = tools.compute_route(start={"lat": 18.9, "lon": 72.8},
+                              end={"lat": 15.5, "lon": 73.8}, time=WHEN)
+    assert contract_errors("RouteOutput", out) == []
+    assert out["function"] == "compute_route"
+    assert out["status"] == "insufficient_data" and out["path"] is None
 
 
 def test_all_names_b_registers_exist():

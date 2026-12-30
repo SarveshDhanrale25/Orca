@@ -6,6 +6,11 @@ from dataclasses import dataclass
 # Mumbai -> Goa working region: (min_lon, min_lat, max_lon, max_lat)
 REGION_BBOX = (70.5, 14.5, 74.5, 19.5)
 
+# Frozen GEBCO_2026 subset for REGION_BBOX. Source: CEDA THREDDS NCSS subset of the
+# official BODC/GEBCO GEBCO_2026 Grid (DOI 10.5285/4f68d5c7-45eb-f999-e063-7086abc036fa).
+# The exact file hash, version and attribution are recorded beside the NetCDF.
+GEBCO_FIXTURE_FILE = "GEBCO_2026_n19.5_s14.5_w70.5_e74.5.nc"
+
 SOURCES = {
     "copernicus_marine": {
         "name": "Copernicus Marine Service (CMEMS)",
@@ -13,12 +18,24 @@ SOURCES = {
     },
     "sachet_ndma": {
         "name": "NDMA SACHET public alerts (IMD, INCOIS, state authorities)",
-        "license": "Public CAP emergency alerts. Terms of use not yet reviewed.",
+        "license": "Public CAP emergency alerts. SACHET WebsitePolicy allows linking; no explicit reuse licence found (see docs/data_sources.md).",
         "url": "https://sachet.ndma.gov.in/",
+    },
+    "imd": {
+        "name": "India Meteorological Department (IMD) fishermen warning bulletin (Mausam Mumbai endpoint, current RSMC New Delhi archive as fallback)",
+        "license": "Official public IMD fishermen warning PDF; curated manually with source URL and retrieval time (see docs/data_sources.md).",
+        "url": "https://mausam.imd.gov.in/mumbai/mcdata/fisherman.pdf",
     },
     "geofence_registry": {
         "name": "ORCA geofence registry (curated official zones)",
         "license": "Each zone keeps its own official source (see source_url); boundaries marked unverified are approximate.",
+    },
+    "gebco": {
+        "name": "GEBCO 2026 Grid (General Bathymetric Chart of the Oceans, Nippon Foundation-GEBCO Seabed 2030 Project)",
+        "license": ("Public domain; use indicates acceptance of the GEBCO conditions of use and disclaimer "
+                    "(https://www.gebco.net/). GEBCO warns the grid must not be used for navigation or any "
+                    "purpose relating to safety at sea."),
+        "url": "https://www.gebco.net/",
     },
     "open_meteo": {
         "name": "Open-Meteo",

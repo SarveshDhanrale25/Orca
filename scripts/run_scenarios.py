@@ -10,6 +10,11 @@ By default the runner uses A's real tools over the committed offline fixtures
 (data/fixtures) and the frozen demo clock, so it is deterministic and needs no
 internet or API key. The JSON report is written to evaluation/results/latest.json
 (git-ignored).
+
+A scenario with a `query` tests the full chat path (intent -> planner ->
+orchestrator -> response). A scenario with `tool` + `args` tests one facade
+tool directly (used for geofence checks, which the fixed chat intents do not
+expose as their own answer yet).
 """
 
 from __future__ import annotations
@@ -21,7 +26,6 @@ import re
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parents[1]
 BACKEND = ROOT / "backend"
@@ -34,7 +38,10 @@ except ImportError:  # pragma: no cover
     yaml = None
 
 from app.config import settings  # noqa: E402
+from app.fixture_clock import scenario_demo_now_ist  # noqa: E402
 from app.i18n.translate import numbers_in  # noqa: E402
+from app.llm.tool_registry import call_tool  # noqa: E402
+from app.processing.normaliser import parse_ist  # noqa: E402
 from app.schemas import QueryRequest  # noqa: E402
 from app.supervisor.intent_parser import IST, parse_intent  # noqa: E402
 from app.supervisor.orchestrator import handle_query  # noqa: E402
@@ -53,7 +60,8 @@ PASS_MARKERS = (
 )
 ENGLISH_FALLBACK_MARKERS = ("Near ", "No data is available", "I can't answer yet", "Ocean data", "Weather data")
 
-DEFAULT_DEMO_NOW = "2026-12-06T08:00:00+05:30"
+# C4: one setting (evaluation/fixture_clock.yaml) drives the scenario clock.
+DEFAULT_DEMO_NOW = scenario_demo_now_ist()
 
 
 def _units_in(text: str) -> set[str]:
@@ -65,11 +73,25 @@ def _expected_time_iso(expected: str) -> str | None:
     m = re.search(r"(tomorrow|today)\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)", expected, re.I)
     if not m:
         return None
-    base = settings.demo_now_ist or datetime.now(IST).isoformat(timespec="seconds")
+    base = settings.demo_now_ist or DEFAULT_DEMO_NOW
     now = datetime.fromisoformat(base).astimezone(IST)
     day = now + timedelta(days=1 if m.group(1).lower() == "tomorrow" else 0)
     hour = int(m.group(2)) % 12 + (12 if m.group(4).lower() == "pm" else 0)
     return day.replace(hour=hour, minute=int(m.group(3) or 0), second=0, microsecond=0).isoformat(timespec="seconds")
+
+
+def _resolve_time_arg(value):
+    """Tool scenarios may use a fixture-relative time phrase ('tomorrow 6 AM IST')."""
+    if not isinstance(value, str):
+        return value
+    try:
+        parse_ist(value)
+        return value
+    except (TypeError, ValueError):
+        resolved = _expected_time_iso(value)
+        if resolved is None:
+            raise ValueError(f"cannot resolve scenario time {value!r} from the demo clock")
+        return resolved
 
 
 def _joined_terms(resp) -> str:
@@ -88,7 +110,93 @@ def _joined_terms(resp) -> str:
     return " ".join(parts).lower()
 
 
+def _needles(value) -> list[str]:
+    """Scenario checks accept one string or a list of strings."""
+    if isinstance(value, str):
+        return [value]
+    return [str(v) for v in (value or [])]
+
+
+def _layer_with_data(resp, layer_type: str) -> dict | None:
+    """The first map layer of the given type whose data is a dict."""
+    for layer in resp.map_layers:
+        if isinstance(layer, dict) and layer.get("type") == layer_type:
+            data = layer.get("data")
+            if isinstance(data, dict):
+                return data
+    return None
+
+
+def _check_tool_scenario(case: dict) -> dict:
+    """A direct A-tool scenario (e.g. geofence), for behaviour the chat intents
+    do not expose yet. Same pass/fail report shape as a chat query scenario."""
+    tool_name = str(case["tool"])
+    args = dict(case.get("args", {}) or {})
+    expected = case.get("expected", {}) or {}
+    checks: list[dict] = []
+
+    def add(name: str, ok: bool, detail: str = "") -> None:
+        checks.append({"name": name, "passed": bool(ok), "detail": detail})
+
+    try:
+        if "time" in args:
+            args["time"] = _resolve_time_arg(args["time"])
+        out = call_tool(tool_name, **args)
+    except Exception as exc:  # invalid args/tool must fail the check, not the runner
+        out = {"error": f"{type(exc).__name__}: {exc}"}
+
+    if not isinstance(out, dict):
+        out = {"error": "tool returned a non-dict result"}
+
+    if "status" in expected:
+        add("status", out.get("status") == expected["status"],
+            f"expected {expected['status']}, got {out.get('status')}")
+    if "inside_restricted" in expected:
+        add("inside_restricted", out.get("inside_restricted") == bool(expected["inside_restricted"]),
+            f"expected {expected['inside_restricted']}, got {out.get('inside_restricted')}")
+    if "zone_ids" in expected:
+        actual_ids = [z.get("zone_id") for z in (out.get("zones") or [])
+                      if isinstance(z, dict)]
+        wanted_ids = [str(z) for z in (expected.get("zone_ids") or [])]
+        add("zone_ids", sorted(actual_ids) == sorted(wanted_ids),
+            f"expected {sorted(wanted_ids)}, got {sorted(actual_ids)}")
+    if "reason_contains" in expected:
+        reason = str(out.get("reason", ""))
+        for needle in _needles(expected["reason_contains"]):
+            add(f"reason_contains:{needle}", needle in reason, f"reason={reason[:200]}")
+    if "limitations_contain" in expected:
+        limits = " ".join(str(x) for x in (out.get("limitations") or []))
+        for needle in _needles(expected["limitations_contain"]):
+            add(f"limitations_contain:{needle}", needle in limits, f"limitations={limits[:200]}")
+    if "disclaimer" in expected:
+        add("disclaimer", out.get("disclaimer") == expected["disclaimer"],
+            f"expected {expected['disclaimer']!r}, got {out.get('disclaimer')!r}")
+    if "path_present" in expected:
+        path = out.get("path")
+        present = isinstance(path, dict) and path.get("type") == "LineString" and len(path.get("coordinates") or []) >= 2
+        add("path_present", present == bool(expected["path_present"]),
+            f"expected {expected['path_present']}, got {present}")
+    if "min_distance_km" in expected:
+        distance = out.get("distance_km")
+        add("min_distance_km",
+            isinstance(distance, (int, float)) and distance >= float(expected["min_distance_km"]),
+            f"expected >= {expected['min_distance_km']}, got {distance}")
+
+    zones = out.get("zones") if isinstance(out.get("zones"), list) else []
+    path = out.get("path") if isinstance(out.get("path"), dict) else None
+    summary = {k: out.get(k) for k in
+               ("function", "status", "reason", "limitations", "inside_restricted",
+                "disclaimer", "distance_km", "error") if k in out}
+    summary["zone_ids"] = [z.get("zone_id") for z in zones if isinstance(z, dict)]
+    summary["path_points"] = len(path.get("coordinates") or []) if path else 0
+    passed = bool(checks) and all(c["passed"] for c in checks)
+    return {"id": case.get("id", "unnamed"), "passed": passed, "checks": checks,
+            "actual": {"tool": tool_name, "output": summary}}
+
+
 def _check_scenario(case: dict) -> dict:
+    if case.get("tool"):
+        return _check_tool_scenario(case)
     query = case["query"]
     lang = case.get("language", "en")
     expected = case.get("expected", {}) or {}
@@ -157,6 +265,54 @@ def _check_scenario(case: dict) -> dict:
     if "risk_model_wording" in expected:
         add("risk_model_wording", str(expected["risk_model_wording"]).lower() in terms,
             f"terms={terms[:240]}")
+    if "warnings_active" in expected:
+        wanted = int(expected["warnings_active"])
+        add("warnings_active", len(resp.warnings) == wanted,
+            f"expected {wanted}, got {len(resp.warnings)}")
+    if "evidence_source_contains" in expected:
+        sources = [str(getattr(e, "source", "") or "") for e in resp.evidence]
+        for needle in _needles(expected["evidence_source_contains"]):
+            add(f"evidence_source_contains:{needle}",
+                any(needle.lower() in src.lower() for src in sources),
+                f"sources={sources[:5]}")
+    risk = resp.risk if isinstance(resp.risk, dict) else {}
+    if "risk_status" in expected:
+        add("risk_status", risk.get("status") == expected["risk_status"],
+            f"expected {expected['risk_status']}, got {risk.get('status')}")
+    if "risk_level" in expected:
+        add("risk_level", risk.get("risk_level") == expected["risk_level"],
+            f"expected {expected['risk_level']}, got {risk.get('risk_level')}")
+    for prefix in ("route", "pfz"):
+        data = _layer_with_data(resp, prefix)
+        if f"{prefix}_status" in expected:
+            actual = data.get("status") if data else None
+            add(f"{prefix}_status", actual == expected[f"{prefix}_status"],
+                f"expected {expected[f'{prefix}_status']}, got {actual}")
+        if f"{prefix}_reason_contains" in expected:
+            reason_text = str(data.get("reason", "")) if data else ""
+            for needle in _needles(expected[f"{prefix}_reason_contains"]):
+                add(f"{prefix}_reason_contains:{needle}", needle in reason_text,
+                    f"reason={reason_text[:200]}")
+        if f"{prefix}_disclaimer" in expected:
+            actual = data.get("disclaimer") if data else None
+            add(f"{prefix}_disclaimer", actual == expected[f"{prefix}_disclaimer"],
+                f"expected {expected[f'{prefix}_disclaimer']!r}, got {actual!r}")
+        if f"{prefix}_limitations_contain" in expected:
+            limits = " ".join(str(x) for x in (data.get("limitations") or [])) if data else ""
+            for needle in _needles(expected[f"{prefix}_limitations_contain"]):
+                add(f"{prefix}_limitations_contain:{needle}", needle in limits,
+                    f"limitations={limits[:200]}")
+        if f"{prefix}_path_present" in expected:
+            path = data.get("path") if data else None
+            present = isinstance(path, dict) and path.get("type") == "LineString" and len(path.get("coordinates") or []) >= 2
+            add(f"{prefix}_path_present", present == bool(expected[f"{prefix}_path_present"]),
+                f"expected {expected[f'{prefix}_path_present']}, got {present}")
+        if f"{prefix}_feature_count" in expected:
+            cells = data.get("cells") if data else None
+            features = cells.get("features") if isinstance(cells, dict) else []
+            count = len(features) if isinstance(features, list) else None
+            add(f"{prefix}_feature_count", count == int(expected[f"{prefix}_feature_count"]),
+                f"expected {expected[f'{prefix}_feature_count']}, got {count}")
 
     if "translation_keeps_numbers_units_places" in expected and expected["translation_keeps_numbers_units_places"]:
         add("response_language", resp.language == lang,
